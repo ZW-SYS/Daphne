@@ -48,7 +48,7 @@ Shizuku API clients, authorization list, shell/rish, Labs tools.
 - Hail auto-freeze on screen off (and other Hail automation: shortcuts, tiles, auto-unfreeze).
 - Android 17 QPR `MANAGE_DEBUGGING` fallback.
 - 模块 → Xposed（免 Root）tab is a **placeholder** ("规划中"); the rootless module loader is
-  pending NPatch integration — see `/workspace/work/Daphne-fpa/REPORT.md`.
+  pending NPatch integration (planned; based on 7723mod/NPatch).
 
 ## Build changes vs. Shizuku-Next
 - No CMake/NDK: `jniLibs.srcDirs += ../prebuilt-jni`; prefab off.
@@ -68,8 +68,8 @@ Shizuku API clients, authorization list, shell/rish, Labs tools.
 
 ## How to rebuild
 ```
-bash /workspace/work/Daphne/build.sh                       # foreground
-setsid nohup bash /workspace/work/Daphne/build.sh > /tmp/daphne-build.log 2>&1 &   # background
+./gradlew :manager:assembleRelease   # standard build (needs Android SDK + JDK 21)
+bash scripts/build-sandbox.sh          # the author's sandbox script (paths are environment-specific)
 ```
 Needs: JDK 21 (unpacked to /tmp/j21 from `/workspace/work/tools/jdk21-aarch64.tgz`), Gradle 8.14
 (/tmp/gradle-8.14, downloaded if missing), Android SDK + build-tools 37.0.0 from
