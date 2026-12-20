@@ -103,6 +103,11 @@ public class RishHost {
         return pid;
     }
 
+    /** Daphne: the pty master fd, for the Stellar newPtyProcess API. */
+    public int getPtmx() {
+        return ptmx;
+    }
+
     public int getExitCode() {
         return exitCode;
     }

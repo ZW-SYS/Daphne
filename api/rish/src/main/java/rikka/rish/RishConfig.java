@@ -37,8 +37,33 @@ public class RishConfig {
     private static void loadLibrary() {
         if (libraryPath == null) {
             System.loadLibrary("rish");
-        } else {
+            return;
+        }
+        try {
             System.load(libraryPath + "/librish.so");
+        } catch (UnsatisfiedLinkError e) {
+            // Daphne (Java port of GentleClash/Shizuku ef91b57): on Android 16 / One UI 8.5 the
+            // app_process classloader namespace may refuse an absolute path inside the APK's
+            // lib dir. A copy under /data/local/tmp (writable and loadable for shell/root) works.
+            Log.w(TAG, "System.load failed, trying /data/local/tmp copy: " + e.getMessage());
+            try {
+                java.io.File dir = new java.io.File("/data/local/tmp/daphne/lib");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                java.io.File dst = new java.io.File(dir, "librish.so");
+                try (java.io.InputStream in = new java.io.FileInputStream(libraryPath + "/librish.so");
+                     java.io.OutputStream out = new java.io.FileOutputStream(dst)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                //noinspection ResultOfMethodCallIgnored
+                dst.setReadable(true, false);
+                System.load(dst.getAbsolutePath());
+            } catch (Throwable t) {
+                Log.w(TAG, "copy fallback failed, falling back to loadLibrary: " + t.getMessage());
+                System.loadLibrary("rish");
+            }
         }
     }
 

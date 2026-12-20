@@ -50,6 +50,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Bolt
+import moe.shizuku.manager.daphne.ModulesTab
+import moe.shizuku.manager.daphne.enhance.EnhanceTab
+import moe.shizuku.manager.daphne.freeze.FreezeScreen
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AdminPanelSettings
@@ -268,18 +275,18 @@ private data class Tab(
 private const val TAB_PAGES = "tab-pages"
 
 private val tabs = listOf(
+    // Daphne: 首页 / 授权 / 冻结 / 增强 / 模块 / 设置. Labs (Shizuku-Next's 实验室) lives inside 增强 as
+    // its "工具箱" page, so the bar keeps six icons.
     Tab(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home),
-    // The two icons their own app uses for these two screens: the panel for what an app is
-    // allowed to do, the stacked layers for the modules that add to it.
     Tab(R.string.tab_apps, Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings),
+    Tab(R.string.daphne_tab_freeze, Icons.Filled.AcUnit, Icons.Outlined.AcUnit),
+    Tab(R.string.daphne_tab_enhance, Icons.Filled.Bolt, Icons.Outlined.Bolt),
     Tab(R.string.tab_modules, Icons.Filled.Layers, Icons.Outlined.Layers),
-    // Labs holds the things that are gone to rather than lived in: the app-ops list and the
-    // shell to begin with, and whatever else turns out to belong there. Each was a tab of its
-    // own before, which is a lot of the bar for two screens that are mostly a list you read
-    // once, and it also made the shell's own session the price of switching to Settings.
-    Tab(R.string.tab_labs, Icons.Filled.Science, Icons.Outlined.Science),
     Tab(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 )
+
+/** Index of the modules tab: its full screens stop the pager from swiping. */
+private const val MODULES_PAGE = 4
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -716,7 +723,7 @@ private fun MainTabs(
         ) {
             HorizontalPager(
                 state = pagerState,
-                userScrollEnabled = !(pagerState.currentPage == 2 && modulesFullscreen),
+                userScrollEnabled = !(pagerState.currentPage == MODULES_PAGE && modulesFullscreen),
                 modifier = Modifier.fillMaxSize().then(backdrop?.source() ?: Modifier),
                 // Every page stays composed. The pager otherwise builds a page only as it is
                 // dragged in, which is what the app lists were reading on; keeping them all
@@ -742,13 +749,14 @@ private fun MainTabs(
                         warmUp = warmUp,
                         onGrantedCount = { grantedCount = it }
                     )
-                    2 -> ModulesScreen(
+                    2 -> FreezeScreen(bottomPadding = bottomPadding, active = active)
+                    3 -> EnhanceTab(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
+                    4 -> ModulesTab(
                         bottomPadding = bottomPadding,
                         active = active,
                         onFullscreenChange = { modulesFullscreen = it }
                     )
-                    3 -> LabsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
-                    4 -> SettingsScreen(
+                    5 -> SettingsScreen(
                         bottomPadding = bottomPadding,
                         onOpenDetail = onOpenDetail,
                         onRunSetup = onRunSetup,

@@ -28,6 +28,10 @@ public class ServerConstants {
     public static final int BINDER_TRANSACTION_getApplications = 10001;
     public static final int BINDER_TRANSACTION_getClientProcesses = 10002;
     public static final int BINDER_TRANSACTION_stopClientProcess = 10003;
+    // Daphne additions (manager only)
+    public static final int BINDER_TRANSACTION_daphneStellarApps = 10101;
+    public static final int BINDER_TRANSACTION_daphneStellarSetFlag = 10102;
+    public static final int BINDER_TRANSACTION_daphneStellarBinder = 10103;
 
     public static final String KEY_CLIENT_PROCESS_UID = "client_process_uid";
     public static final String KEY_CLIENT_PROCESS_PID = "client_process_pid";

@@ -16,6 +16,9 @@
 }
 
 -keepnames class moe.shizuku.api.BinderContainer
+# Daphne: the Stellar client library unparcels this by name
+-keepnames class com.stellar.api.BinderContainer
+-keep class com.rosan.dhizuku.** { *; }
 
 # The manager reads hidden-compat's binders by name on Android 17, so the class and its
 # fields must keep their names. SystemServiceBinder.get() is called by name as well.

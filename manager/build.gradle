@@ -18,17 +18,11 @@ android {
         applicationId = "moe.shizuku.privileged.api"
         versionCode = rootProject.ext.versionCode
         versionName = rootProject.ext.versionName
-        externalNativeBuild {
-            cmake {
-                arguments = ["-DANDROID_STL=none"]
-            }
-        }
     }
     buildFeatures {
         buildConfig = true
         viewBinding = true
         compose = true
-        prefab = true
         // The privileged file service is an AIDL interface rather than a hand-written binder
         // call: it is the one place in this app where an object of ours is called *by* a
         // process we did not write, and the generated marshalling is what keeps the two ends
@@ -48,18 +42,18 @@ android {
             signingConfig = signingConfigs.sign
         }
         release {
-            signingConfig = signingConfigs.sign
+            // Daphne: delivered UNSIGNED, sign it yourself.
+            signingConfig = null
             minifyEnabled = true
-            shrinkResources = true
+            shrinkResources = false
             vcsInfo.include = false
             proguardFiles = ["proguard-rules.pro"]
         }
     }
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/jni/CMakeLists.txt")
-            version = "3.31.0+"
-        }
+    // Daphne: native libs (libshizuku.so / libadb.so / librish.so) are prebuilt from the
+    // Shizuku-Next v14.0.47 release (the sandbox has no NDK on aarch64). See NOTES.md.
+    sourceSets {
+        main { jniLibs.srcDirs += ["../prebuilt-jni"] }
     }
     kotlinOptions {
         jvmTarget = "21"
@@ -152,7 +146,6 @@ def collapseReleaseResourceNames = tasks.register("collapseReleaseResourceNames"
 }
 
 afterEvaluate {
-    tasks.getByName("optimizeReleaseResources").finalizedBy(collapseReleaseResourceNames)
     tasks.getByName("preReleaseBuild").dependsOn(":shell:assembleRelease")
     tasks.getByName("preDebugBuild").dependsOn(":shell:assembleDebug")
 
@@ -164,7 +157,7 @@ afterEvaluate {
 
 android.applicationVariants.configureEach { variant ->
     variant.outputs.configureEach {
-        outputFileName = "shizuku-v${variant.versionName}-${variant.name}.apk"
+        outputFileName = "daphne-v${variant.versionName}-${variant.name}.apk"
 
         variant.assembleProvider.get().doLast {
             def outDir = new File(rootDir, "out")
@@ -269,6 +262,10 @@ dependencies {
     implementation "org.lsposed.hiddenapibypass:hiddenapibypass:6.1"
 
     implementation "me.zhanghai.android.appiconloader:appiconloader:1.5.0"
+
+    // Daphne additions
+    implementation "io.github.iamr0s:Dhizuku-SERVER_API:0.3.0"   // MIT – built-in Dhizuku server
+    implementation "com.belerweb:pinyin4j:2.5.1"                  // BSD – pinyin search in 冻结 / 授权
 }
 
 apply from: rootProject.file("signing.gradle")

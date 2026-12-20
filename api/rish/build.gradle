@@ -4,16 +4,6 @@ plugins {
 
 android {
     namespace = "rikka.rish"
-    defaultConfig {
-        externalNativeBuild {
-            cmake {
-                arguments = ["-DANDROID_STL=none"]
-            }
-        }
-    }
-    buildFeatures {
-        prefab = true
-    }
     buildTypes {
         release {
             minifyEnabled = false
@@ -22,12 +12,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
-    }
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.31.0+"
-        }
     }
 }
 

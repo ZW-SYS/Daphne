@@ -144,6 +144,15 @@ public class BinderSender {
             return;
 
         LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
+
+        // Daphne: Stellar clients get the Stellar binder through their own provider, independently
+        // of whether the same app is also a Shizuku client.
+        try {
+            moe.daphne.stellar.StellarCompat stellar = moe.daphne.stellar.StellarCompat.Companion.getInstance();
+            if (stellar != null) stellar.onAppStarted(uid);
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "Stellar sendBinder");
+        }
         ServerLog.mark("sendBinder to uid " + uid + ", pid " + pid);
 
         int userId = uid / 100000;

@@ -836,6 +836,12 @@ fun AppsScreen(
             contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = bottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Daphne: Stellar clients (tagged "Stellar") and the built-in Dhizuku server.
+            if (!selectionMode) {
+                item(key = "daphne-extras") {
+                    moe.shizuku.manager.daphne.DaphneAuthorizationExtras(query = query, refreshKey = refreshKey)
+                }
+            }
             items(shown, key = { it.rowKey() }) { pi ->
                 val uid = pi.applicationInfo!!.uid
                 val rowKey = pi.rowKey()

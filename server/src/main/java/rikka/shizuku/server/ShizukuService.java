@@ -50,6 +50,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import kotlin.collections.ArraysKt;
+import moe.daphne.stellar.StellarCompat;
+import moe.daphne.stellar.StellarConstants;
 import moe.shizuku.api.BinderContainer;
 import moe.shizuku.common.util.BuildUtils;
 import moe.shizuku.common.util.OsUtils;
@@ -140,6 +142,8 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     //private final Context systemContext = HiddenApiBridge.getSystemContext();
     private final ShizukuClientManager clientManager;
     private final ShizukuConfigManager configManager;
+    /** Daphne: the Stellar API, served by this same process. */
+    private final StellarCompat stellar;
     /**
      * The manager's app id, read again whenever the manager may have been reinstalled.
      *
@@ -186,6 +190,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
 
         configManager = getConfigManager();
         clientManager = getClientManager();
+        stellar = StellarCompat.Companion.create(this);
 
         watchManagerApk(ai.sourceDir);
 
@@ -208,6 +213,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             ServerLog.phase("handing the binder to the clients");
             sendBinderToClient();
             ServerLog.phase("handed the binder to the clients");
+            try {
+                stellar.onServerStarted((pkg, user) -> isAppRunning(pkg, user));
+                ServerLog.phase("handed the Stellar binder to the Stellar clients");
+            } catch (Throwable tr) {
+                LOGGER.w(tr, "Stellar start-up pass");
+            }
             scheduleBinderSweepAfterUnlock();
         });
     }
@@ -390,6 +401,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         return new ShizukuConfigManager();
     }
 
+    /** Daphne: lets the Stellar layer ask the same manager question the Shizuku API asks. */
+    public boolean isDaphneManagerUid(int uid) {
+        return isManagerAppId(uid);
+    }
+
     @Override
     public boolean checkCallerManagerPermission(String func, int callingUid, int callingPid) {
         return isManagerAppId(callingUid);
@@ -539,7 +555,11 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 .putExtra("uid", callingUid)
                 .putExtra("pid", callingPid)
                 .putExtra("requestCode", requestCode)
-                .putExtra("applicationInfo", ai);
+                .putExtra("applicationInfo", ai)
+                // Daphne (from HSSkyBoy/Shizuku): lets the dialog tell a modern client, which
+                // only needs the server's own record, from a pre-v11 one that needs the runtime
+                // permission ColorOS/HyperOS adb cannot grant.
+                .putExtra("apiVersion", clientRecord.apiVersion);
         ActivityManagerApis.startActivityNoThrow(intent, null, isWorkProfileUser ? 0 : userId);
     }
 
@@ -551,6 +571,12 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
 
         if (data == null) {
+            return;
+        }
+
+        // Daphne: the same dialog answers Stellar requests; those carry the Stellar permission name.
+        if (data.containsKey(StellarConstants.DAPHNE_REPLY_PERMISSION)) {
+            stellar.onPermissionDecision(requestUid, requestPid, requestCode, data);
             return;
         }
 
@@ -806,6 +832,33 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
             return true;
         }
+        if (code == ServerConstants.BINDER_TRANSACTION_daphneStellarApps) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            int userId = data.readInt();
+            ParcelableListSlice<Bundle> result = isManagerAppId(Binder.getCallingUid())
+                    ? new ParcelableListSlice<>(stellar.describeApps(userId))
+                    : new ParcelableListSlice<>(new ArrayList<>());
+            reply.writeNoException();
+            result.writeToParcel(reply, android.os.Parcelable.PARCELABLE_WRITE_RETURN_VALUE);
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_daphneStellarSetFlag) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            int uid = data.readInt();
+            String permission = data.readString();
+            int flag = data.readInt();
+            if (isManagerAppId(Binder.getCallingUid())) {
+                stellar.setFlagFromManager(uid, permission, flag);
+            }
+            reply.writeNoException();
+            return true;
+        }
+        if (code == ServerConstants.BINDER_TRANSACTION_daphneStellarBinder) {
+            data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
+            reply.writeNoException();
+            reply.writeStrongBinder(isManagerAppId(Binder.getCallingUid()) ? stellar.asBinder() : null);
+            return true;
+        }
         if (code == ServerConstants.BINDER_TRANSACTION_stopClientProcess) {
             data.enforceInterface(ShizukuApiConstants.BINDER_DESCRIPTOR);
             int uid = data.readInt();
@@ -873,7 +926,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
      * tells a force-stopped app apart, and an app that cannot be checked at all is treated as
      * running so that a failed lookup never leaves a live app without the binder.
      */
-    private static boolean isAppRunning(String packageName, int userId) {
+    static boolean isAppRunning(String packageName, int userId) {
         try {
             return ActivityManagerApis.getPackageProcessState(packageName, userId, "com.android.shell")
                     != PROCESS_STATE_NONEXISTENT;

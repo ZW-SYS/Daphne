@@ -18,7 +18,7 @@
     <string name="home_wireless_adb_summary">通过无线调试启动。</string>
     <string name="home_usb_adb_title"><![CDATA[通过 USB 调试启动]]></string>
     <string name="home_usb_adb_summary">通过 USB 调试启动。</string>
-    <string name="home_support_body">Shizuku-Next 免费且无广告。请作者喝杯咖啡，就是对维护工作的支持。</string>
+    <string name="home_support_body">Daphne 免费且无广告。请作者喝杯咖啡，就是对维护工作的支持。</string>
     <string name="diagnostics_title">诊断</string>
     <string name="diagnostics_copy">复制诊断信息</string>
     <string name="diagnostics_copied">诊断信息已复制</string>
@@ -159,7 +159,7 @@
     <string name="apps_processes_hide_short">隐藏</string>
     <string name="apps_processes_empty">没有已附加的进程。</string>
     <string name="tab_home">首页</string>
-    <string name="tab_apps">应用</string>
+    <string name="tab_apps">授权</string>
     <string name="tab_shell">终端</string>
     <string name="tab_labs">实验室</string>
     <string name="lab_more_apps">更多应用</string>
@@ -885,14 +885,14 @@
     <string name="permissions_pairing_service_restricted">在应用信息允许受限设置。</string>
     <!--
       The guided first run. Each page is one decision, and the sentences say what happens rather
-      than what the app is worth: the app is Shizuku-Next, the service it manages is Shizuku.
+      than what the app is worth: the app is Daphne, the service it manages is Shizuku.
     -->
     <string name="setup_step">步骤 %1$d，共 %2$d 步</string>
     <string name="setup_action_skip">跳过</string>
     <string name="setup_action_continue">继续</string>
     <string name="setup_action_done">完成</string>
-    <string name="setup_welcome_title">欢迎使用 Shizuku-Next</string>
-    <string name="setup_welcome_body">Shizuku-Next 用于启动并管理 Shizuku 服务，使应用能够使用通常需要 ADB 或 Root 才能获取的权限。此处的所有设置均可稍后在“设置”中更改。</string>
+    <string name="setup_welcome_title">欢迎使用 Daphne</string>
+    <string name="setup_welcome_body">Daphne 用于启动并管理 Shizuku 服务，使应用能够使用通常需要 ADB 或 Root 才能获取的权限。此处的所有设置均可稍后在“设置”中更改。</string>
     <string name="setup_start_title">Shizuku 应当如何启动？</string>
     <string name="setup_start_body">这里决定服务在何处获取权限。您可以稍后在“设置”中“开始“方法中更改它。</string>
     <string name="setup_root_title">Root</string>
@@ -911,7 +911,7 @@
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">报告错误</string>
     <string name="settings_support_coffee">请我喝杯咖啡</string>
-    <string name="settings_support_coffee_note">支持 Shizuku-Next 的开发</string>
+    <string name="settings_support_coffee_note">支持 Daphne 的开发</string>
     <string name="settings_contributors">贡献者</string>
     <string name="settings_contributors_hint">拖动浏览 · 双指缩放 · 点按查看详情</string>
     <!--
@@ -1378,7 +1378,7 @@
     <string name="accessibility_write_failed">无法更改此服务。请检查 Shizuku 是否正在运行。</string>
     <string name="accessibility_notification_channel">无障碍服务</string>
     <string name="accessibility_notification_title">无障碍服务已保持开启</string>
-    <string name="accessibility_notification_text">当安卓系统关闭这些锁定的服务时Shizuku-Next 会重新打开它们。</string>
+    <string name="accessibility_notification_text">当安卓系统关闭这些锁定的服务时Daphne 会重新打开它们。</string>
     <string name="wifi_passwords_show">显示密码</string>
     <string name="wifi_passwords_hide">隐藏密码</string>
     <string name="wifi_passwords_copy">复制密码</string>

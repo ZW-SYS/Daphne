@@ -31,10 +31,18 @@ class RequestPermissionActivity : AppActivity() {
 
     private lateinit var dialog: Dialog
 
+    /** Daphne: set when the request came through the Stellar API ("stellar" / "follow_stellar_startup"). */
+    private var stellarPermission: String? = null
+
     private fun setResult(requestUid: Int, requestPid: Int, requestCode: Int, allowed: Boolean, onetime: Boolean) {
         val data = Bundle()
         data.putBoolean(REQUEST_PERMISSION_REPLY_ALLOWED, allowed)
         data.putBoolean(REQUEST_PERMISSION_REPLY_IS_ONETIME, onetime)
+        stellarPermission?.let {
+            data.putString("daphne:stellar-permission", it)
+            data.putBoolean("stellar:request-permission-reply-allowed", allowed)
+            data.putBoolean("stellar:request-permission-reply-is-onetime", onetime)
+        }
         try {
             Shizuku.dispatchPermissionConfirmationResult(requestUid, requestPid, requestCode, data)
         } catch (e: Throwable) {
@@ -99,7 +107,12 @@ class RequestPermissionActivity : AppActivity() {
             finish()
             return
         }
-        if (!checkSelfPermission()) {
+        stellarPermission = intent.getStringExtra("daphne.stellar.permission")
+        // Daphne (port of HSSkyBoy/Shizuku cf8c487): on ColorOS/HyperOS the adb shell may lack
+        // GRANT_RUNTIME_PERMISSIONS. API v11+ clients are authorized by the server's own config,
+        // so they are let through; only pre-v11 clients still need the runtime permission.
+        val apiVersion = intent.getIntExtra("apiVersion", -1)
+        if (stellarPermission == null && apiVersion < 11 && !checkSelfPermission()) {
             setResult(uid, pid, requestCode, allowed = false, onetime = true)
             return
         }
@@ -137,8 +150,12 @@ class RequestPermissionActivity : AppActivity() {
                 PermissionHistoryLog.record(uid, ai.packageName, PermissionAction.DENIED)
                 dialog.dismiss()
             }
-            title.text = HtmlCompat.fromHtml(getString(R.string.permission_warning_template,
+            title.text = when (stellarPermission) {
+                null -> HtmlCompat.fromHtml(getString(R.string.permission_warning_template,
                     label, getString(R.string.permission_group_description)))
+                "follow_stellar_startup" -> HtmlCompat.fromHtml(getString(R.string.daphne_stellar_follow_request, label))
+                else -> HtmlCompat.fromHtml(getString(R.string.daphne_stellar_request, label))
+            }
         }
 
         dialog = MaterialAlertDialogBuilder(this)
