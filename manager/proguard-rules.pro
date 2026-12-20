@@ -110,3 +110,15 @@
 
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
+
+# Daphne 1.0.1 – FPA patcher (apkzlib, AXML, apksig) and the FPA bridge AIDL
+-keep class fun.fpa.** { *; }
+-keep class com.android.tools.build.apkzlib.** { *; }
+-keep class fpa.remote.** { *; }
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn org.checkerframework.**
+-dontwarn com.google.auto.value.**
+-dontwarn javax.lang.model.**
+-dontwarn afu.org.checkerframework.**

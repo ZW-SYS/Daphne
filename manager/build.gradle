@@ -269,6 +269,11 @@ dependencies {
     // Daphne additions
     implementation "io.github.iamr0s:Dhizuku-SERVER_API:0.3.0"   // MIT – built-in Dhizuku server
     implementation "com.belerweb:pinyin4j:2.5.1"                  // BSD – pinyin search in 冻结 / 授权
+    // FPA's patcher (apkzlib + AXML, GPL-3.0 sources in fun.fpa / com.android.tools.build.apkzlib)
+    implementation "com.google.guava:guava:33.4.0-android"
+    compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+    compileOnly "com.google.auto.value:auto-value-annotations:1.11.0"
+    annotationProcessor "com.google.auto.value:auto-value:1.11.0"
 }
 
 apply from: rootProject.file("signing.gradle")

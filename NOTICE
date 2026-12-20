@@ -1,4 +1,4 @@
-Daphne 1.0.0
+Daphne 1.0.1
 Copyright (C) 2026 Daphne contributors
 
 Daphne is a merged fork of Shizuku. As a whole it is distributed under the
@@ -52,7 +52,31 @@ ShizukuX                         b17f8c1
 
 aistra0528/Hail                  6bcf26d   (GPL-3.0)
     https://github.com/aistra0528/Hail
-    App freezer core (disable / hide / suspend working modes) ported to the 冻结 tab.
+    App freezer (working modes: Shizuku / root / Dhizuku / device owner / Island-Insular /
+    privileged system app x force-stop / disable / hide / suspend) ported to the 冻结 tab.
+
+FPA (FunPatchApp) by HiCore / QTool   de92d57 = 3.8.1   (GPL-3.0)
+    Source published by its author on Telegram: https://t.me/QToolCI/663
+    Mirror used: https://github.com/armv7a/FPA (branch main; the original upload is the
+    "origin" branch)
+    Rootless Xposed (模块 → Xposed):
+    - runtime built from FPA's source with Daphne's build-fpa.sh and shipped as
+      manager/src/main/assets/fpa/extra/* (loader stub, core + libfpacore, LSPlant and Pine
+      hook cores, Xposed API wrappers xp89/xp100/xp101/xp102). Daphne's changes to FPA are in
+      docs/fpa-daphne.patch (build: scripts/build-fpa.sh): the manager the core trusts is Daphne
+      (package + release certificate), the FrameworkBridge authority, and NDK r27+ build fixes.
+    - patcher sources copied as-is: manager/src/main/java/fun/fpa/patcher/
+      (AppPatchHandler, PatchConfig, SignConfig, SigningKeys), fun/fpa/utils/axml/,
+      fun/fpa/utils/{DocumentHelper,DataUtils,FileUtils}.java, and FPA's copy of apkzlib
+      (com/android/tools/build/apkzlib, Apache-2.0, from LSPatch/AOSP).
+    - FPA's public target-signing test key (assets/fpa/target-signing/public-test.p12).
+    FPA itself embeds: LSPlant (LSPosed, LGPL-3.0) https://github.com/LSPosed/LSPlant,
+    Pine (canyie, Anti 996 License) https://github.com/canyie/pine, Dobby (MIT), xHook (MIT).
+
+JingMatrix/LSPatch               master    (GPL-3.0)
+    https://github.com/JingMatrix/LSPatch
+    Its public built-in keystore (assets/fpa/target-signing/lspatch.bks), offered as
+    "LSPatchSign" in the re-signing selector, as FPA does.
 
 HSSkyBoy/Shizuku                 6ec02f8
     ColorOS / HyperOS adb-shell permission fallback in the request dialog
@@ -71,6 +95,8 @@ Third-party libraries added by Daphne
 -------------------------------------
 io.github.iamr0s:Dhizuku-SERVER_API 0.3.0   MIT
 com.belerweb:pinyin4j 2.5.1                 BSD
+com.google.guava:guava 33.4.0-android       Apache-2.0 (FPA patcher)
+com.google.auto.value 1.11.0 (build only)   Apache-2.0
 (plus every library already used by Shizuku-Next; see manager/build.gradle)
 
 Daphne is not affiliated with RikkaApps or any of the projects above.

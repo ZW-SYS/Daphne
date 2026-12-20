@@ -66,25 +66,37 @@ object UpdateHelper {
 
     data class Release(
         val version: Version,
+        /** Empty when the release has no APK asset yet; [url] is then the release page. */
         val filename: String,
         val url: String,
-        val digest: String,
-        val notes: String = ""
-    )
+        /** "sha256:<hex>" as GitHub reports it, or null when GitHub sent none. */
+        val digest: String?,
+        val notes: String = "",
+        val pageUrl: String = ""
+    ) {
+        val hasApk: Boolean get() = filename.isNotEmpty()
+    }
+
+    /** Daphne's own repository: update checks, release page and issue links all point here. */
+    const val REPO = "ZW-SYS/Daphne"
+    const val RELEASES_URL = "https://github.com/$REPO/releases"
+    const val LATEST_RELEASE_URL = "https://github.com/$REPO/releases/latest"
 
     @Serializable
     data class GitHubRelease(
         val tag_name: String,
-        val prerelease: Boolean,
-        val assets: List<GitHubAsset>,
-        val body: String = ""
+        val prerelease: Boolean = false,
+        val draft: Boolean = false,
+        val assets: List<GitHubAsset> = emptyList(),
+        val body: String? = "",
+        val html_url: String = ""
     )
 
     @Serializable
     data class GitHubAsset(
         val name: String,
         val browser_download_url: String,
-        val digest: String
+        val digest: String? = null
     )
 
     private lateinit var latestRelease: Release
@@ -172,6 +184,20 @@ object UpdateHelper {
     suspend fun update() {
         if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
 
+        // A release without an APK attached (or one whose APK must be signed by the user first)
+        // is opened in the browser rather than downloaded.
+        if (!latestRelease.hasApk) {
+            withContext(Dispatchers.Main) {
+                runCatching {
+                    appContext.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(latestRelease.pageUrl))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+            return
+        }
+
         Toast
             .makeText(
                 appContext,
@@ -180,7 +206,7 @@ object UpdateHelper {
             ).show()
 
         val apk =
-            latestRelease.download()?.run {
+            runCatching { latestRelease.download() }.getOrNull()?.run {
                 val pm = appContext.packageManager
                 val apkPackageName = pm.getPackageArchiveInfo(
                     this.path, 0
@@ -311,7 +337,7 @@ object UpdateHelper {
         }
 
     private fun requestLatestRelease(): Release {
-        val url = "https://api.github.com/repos/rushiranpise/Shizuku-Next/releases"
+        val url = "https://api.github.com/repos/$REPO/releases?per_page=30"
         val request =
             Request.Builder()
                 .url(url)
@@ -344,9 +370,9 @@ object UpdateHelper {
 
             val filtered =
                 if (ShizukuSettings.getUpdateMode() == ShizukuSettings.UpdateMode.BETA) {
-                    releases
+                    releases.filter { !it.draft }
                 } else {
-                    releases.filter { !it.prerelease }
+                    releases.filter { !it.prerelease && !it.draft }
                 }
 
             return filtered
@@ -354,21 +380,23 @@ object UpdateHelper {
                     val version =
                         Version.parse(release.tag_name)
                             ?: return@mapNotNull null
-                    // Each release carries the debug APK as well, and the API lists it
-                    // first, so prefer the one that is not debug: it is the only one
-                    // signed with the release key and able to install over this build.
+                    // Daphne releases are tagged vX.Y.Z and carry the APK as an asset. Prefer a
+                    // signed build over the "-unsigned" one and never the debug one; with no APK
+                    // attached yet the release is still offered, opening its page instead.
+                    val apks = release.assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
                     val asset =
-                        release.assets.firstOrNull {
-                            it.name.endsWith(".apk") && !it.name.endsWith("-debug.apk")
-                        } ?: release.assets.firstOrNull { it.name.endsWith(".apk") }
-                            ?: return@mapNotNull null
+                        apks.firstOrNull { !it.name.contains("debug", true) && !it.name.contains("unsigned", true) }
+                            ?: apks.firstOrNull { !it.name.contains("debug", true) }
+                            ?: apks.firstOrNull()
+                    val page = release.html_url.ifEmpty { "https://github.com/$REPO/releases/tag/${release.tag_name}" }
 
                     Release(
                         version = version,
-                        filename = asset.name,
-                        url = asset.browser_download_url,
-                        digest = asset.digest,
-                        notes = release.body
+                        filename = asset?.name.orEmpty(),
+                        url = asset?.browser_download_url ?: page,
+                        digest = asset?.digest,
+                        notes = release.body.orEmpty(),
+                        pageUrl = page
                     )
                 }.maxByOrNull { it.version }
                 ?: throw UpdateCheckException(
@@ -391,15 +419,17 @@ object UpdateHelper {
     private suspend fun Release.download(): File =
         withContext(Dispatchers.IO) {
             val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
-
             val apkFile = File(appContext.cacheDir, filename)
-            apkFile.outputStream().use { out ->
-                response.body?.byteStream()?.copyTo(out)
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                apkFile.outputStream().use { out ->
+                    response.body?.byteStream()?.copyTo(out)
+                }
             }
 
-            val downloadedDigest = "sha256:" + apkFile.sha256()
-            if (downloadedDigest != digest)
+            // GitHub reports a digest for every asset uploaded since mid-2025; check it when it is there.
+            val expected = digest?.takeIf { it.startsWith("sha256:") }
+            if (expected != null && !expected.equals("sha256:" + apkFile.sha256(), ignoreCase = true))
                 throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
 
             apkFile

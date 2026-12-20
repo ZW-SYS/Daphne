@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Mulai menggunakan debugging nirkabel.</string>
     <string name="home_usb_adb_title"><![CDATA[Mulai lewat debugging USB]]></string>
     <string name="home_usb_adb_summary">Mulai menggunakan debugging USB.</string>
-    <string name="home_support_body">Shizuku-Next ini gratis dan tanpa iklan. Secangkir kopi dihitung sebagai bagian dari waktu yang dibutuhkan untuk perawatan.</string>
     <string name="diagnostics_title">Diagnosis</string>
     <string name="diagnostics_copy">Salin diagnosis</string>
     <string name="diagnostics_copied">Diagnosis disalin</string>

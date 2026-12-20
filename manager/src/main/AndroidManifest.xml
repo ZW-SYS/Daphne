@@ -196,6 +196,15 @@
             </intent-filter>
         </activity>
         <!-- ===== Daphne additions ===== -->
+        <!-- 模块 (FPA): patched apps call this on start; it starts Daphne by itself if needed. -->
+        <provider
+            android:name=".daphne.fpa.FpaBridgeProvider"
+            android:authorities="${applicationId}.fpa.FrameworkBridge"
+            android:exported="true"
+            android:multiprocess="false" />
+        <receiver
+            android:name=".daphne.fpa.SessionInstaller$Receiver"
+            android:exported="false" />
         <!-- Built-in Dhizuku server: Dhizuku-API clients find "<owner>.dhizuku_server.provider". -->
         <provider
             android:name=".daphne.dhizuku.DaphneDhizukuProvider"

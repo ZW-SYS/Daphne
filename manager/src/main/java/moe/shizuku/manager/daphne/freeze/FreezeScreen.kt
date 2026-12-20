@@ -1,6 +1,23 @@
 package moe.shizuku.manager.daphne.freeze
 
-import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn as DialogList
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -90,22 +107,54 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
     var filter by remember { mutableStateOf(FreezeFilter.USER) }
     var mode by remember { mutableStateOf(Freezer.mode(context)) }
     var listed by remember { mutableStateOf(Freezer.list(context)) }
+    var showModes by remember { mutableStateOf(false) }
+    val busy = remember { mutableStateMapOf<String, Boolean>() }
+    val snackbar = remember { SnackbarHostState() }
     val serviceUp = Priv.available()
+    val modeReady = mode.backend != FreezeBackend.IDLE && Freezer.unavailableReason(context, mode) == null
 
     LaunchedEffect(active, reload) {
-        if (!active && loadedOnce) return@LaunchedEffect
         if (!active) return@LaunchedEffect
-        loading = true
+        loading = !loadedOnce
         apps = withContext(Dispatchers.IO) { Freezer.load(context) }
         loading = false
         loadedOnce = true
     }
 
+    // Back from another app or the launcher: the states may have changed behind our back.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, active) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME && active && loadedOnce) reload++ }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    fun replace(updated: FreezeApp) {
+        apps = apps.map { if (it.packageName == updated.packageName) updated else it }
+    }
+
     fun act(block: suspend () -> String?) {
         scope.launch {
             val err = withContext(Dispatchers.IO) { block() }
-            if (err != null) Toast.makeText(context, err.take(200), Toast.LENGTH_LONG).show()
+            if (err != null) snackbar.showSnackbar(err.take(200))
             reload++
+        }
+    }
+
+    /** Freeze/unfreeze one app: the item flips at once, then shows the state the system reports. */
+    fun toggle(app: FreezeApp) {
+        if (busy[app.packageName] == true) return
+        val freeze = !app.frozen
+        busy[app.packageName] = true
+        replace(Freezer.optimistic(app, mode, freeze))
+        scope.launch {
+            val err = withContext(Dispatchers.IO) {
+                if (freeze) Freezer.freeze(context, app.packageName, mode) else Freezer.unfreeze(context, app.packageName, mode)
+            }
+            val real = withContext(Dispatchers.IO) { Freezer.query(context, app.packageName) }
+            replace(real ?: app)
+            busy.remove(app.packageName)
+            if (err != null) snackbar.showSnackbar(context.getString(R.string.daphne_freeze_failed, app.label, err.take(160)))
         }
     }
 
@@ -118,6 +167,7 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
         } && PinyinMatcher.matches(a.label, query, a.packageName)
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.daphne_tab_freeze)) })
 
@@ -148,20 +198,43 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
             items(FreezeFilter.entries.toList()) { f ->
                 FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(stringResource(f.label)) })
             }
-            item { Spacer(Modifier.width(8.dp)) }
-            items(FreezeMode.entries.toList()) { m ->
-                FilterChip(
-                    selected = mode == m,
-                    onClick = { mode = m; Freezer.setMode(context, m) },
-                    label = {
-                        Text(stringResource(when (m) {
-                            FreezeMode.DISABLE -> R.string.daphne_freeze_mode_disable
-                            FreezeMode.HIDE -> R.string.daphne_freeze_mode_hide
-                            FreezeMode.SUSPEND -> R.string.daphne_freeze_mode_suspend
-                        }))
+        }
+
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            AssistChip(
+                onClick = { showModes = true },
+                label = { Text(stringResource(R.string.daphne_work_mode_current, stringResource(mode.label)), maxLines = 1) },
+                leadingIcon = { Icon(Icons.Outlined.Tune, null) }
+            )
+        }
+
+        if (showModes) {
+            AlertDialog(
+                onDismissRequest = { showModes = false },
+                title = { Text(stringResource(R.string.daphne_work_mode)) },
+                text = {
+                    DialogList(Modifier.heightIn(max = 460.dp)) {
+                        items(FreezeMode.entries.toList()) { m ->
+                            val reason = Freezer.unavailableReason(context, m)
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable(enabled = reason == null) { mode = m; Freezer.setMode(context, m); showModes = false }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = mode == m, onClick = null, enabled = reason == null)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(stringResource(m.label),
+                                        color = if (reason == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+                                    if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
                     }
-                )
-            }
+                },
+                confirmButton = { TextButton(onClick = { showModes = false }) { Text(stringResource(android.R.string.ok)) } }
+            )
         }
 
         AnimatedVisibility(!serviceUp) {
@@ -175,12 +248,12 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = {
                     act { val n = Freezer.freezeAll(context); context.getString(R.string.daphne_freeze_done_all, n) }
-                }, modifier = Modifier.weight(1f), enabled = serviceUp) {
+                }, modifier = Modifier.weight(1f), enabled = modeReady) {
                     Icon(Icons.Filled.AcUnit, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.daphne_freeze_all))
                 }
                 FilledTonalButton(onClick = {
                     act { val n = Freezer.unfreezeAll(context); context.getString(R.string.daphne_unfreeze_done_all, n) }
-                }, modifier = Modifier.weight(1f), enabled = serviceUp) {
+                }, modifier = Modifier.weight(1f), enabled = modeReady) {
                     Icon(Icons.Outlined.LocalFireDepartment, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.daphne_unfreeze_all))
                 }
             }
@@ -222,6 +295,7 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
                                         app.hidden -> TagChip(stringResource(R.string.daphne_freeze_state_hidden))
                                         app.suspended -> TagChip(stringResource(R.string.daphne_freeze_state_suspended))
                                         app.disabled -> TagChip(stringResource(R.string.daphne_freeze_state_disabled))
+                                        app.stopped && !app.system -> TagChip(stringResource(R.string.daphne_freeze_state_stopped))
                                     }
                                     if (app.system) TagChip(stringResource(R.string.daphne_freeze_filter_system))
                                     Text(app.packageName, style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -234,11 +308,12 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
                                             contentDescription = stringResource(R.string.daphne_freeze_filter_list),
                                             tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    if (busy[app.packageName] == true) {
+                                        CircularProgressIndicator(Modifier.size(22.dp).padding(end = 4.dp), strokeWidth = 2.dp)
+                                    }
                                     Surface(
-                                        onClick = {
-                                            act { if (app.frozen) Freezer.unfreeze(app.packageName) else Freezer.freeze(app.packageName, mode) }
-                                        },
-                                        enabled = serviceUp,
+                                        onClick = { toggle(app) },
+                                        enabled = busy[app.packageName] != true && (app.frozen || modeReady),
                                         shape = MaterialTheme.shapes.large,
                                         color = if (app.frozen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = if (app.frozen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
@@ -256,5 +331,7 @@ fun FreezeScreen(bottomPadding: Dp, active: Boolean) {
                 }
             }
         }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = bottomPadding + 8.dp))
     }
 }

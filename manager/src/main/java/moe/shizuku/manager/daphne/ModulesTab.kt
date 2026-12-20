@@ -39,8 +39,7 @@ import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.screen.ModulesScreen
 
 /**
- * 模块: Shizuku-Next's ADB modules, plus a reserved place for the rootless Xposed module loader
- * (FPA / NPatch style) that is still being analysed and is deliberately not implemented yet.
+ * 模块: Shizuku-Next's ADB modules, and rootless Xposed (FPA, see daphne/fpa).
  */
 @Composable
 fun ModulesTab(bottomPadding: Dp, active: Boolean, onFullscreenChange: (Boolean) -> Unit) {
@@ -57,23 +56,7 @@ fun ModulesTab(bottomPadding: Dp, active: Boolean, onFullscreenChange: (Boolean)
             if (p == 0) {
                 ModulesScreen(bottomPadding = bottomPadding, active = active, onFullscreenChange = onFullscreenChange)
             } else {
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SegmentedCard {
-                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Extension, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(12.dp))
-                                Text(stringResource(R.string.daphne_xposed_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                            }
-                            TagChip(stringResource(R.string.daphne_coming_soon))
-                            Text(stringResource(R.string.daphne_xposed_body), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    Spacer(Modifier.padding(bottom = bottomPadding))
-                }
+                moe.shizuku.manager.daphne.fpa.XposedHome(bottomPadding = bottomPadding, active = active)
             }
         }
     }

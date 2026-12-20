@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Začne používat bezdrátové ladění.</string>
     <string name="home_usb_adb_title"><![CDATA[Spustit přes USB ladění]]></string>
     <string name="home_usb_adb_summary">Začne používat ladění USB.</string>
-    <string name="home_support_body">Shizuku-Next je zdarma a nemá žádné reklamy. Káva jde až na dobu, kterou je třeba pro vývoj.</string>
     <string name="diagnostics_title">Diagnostika</string>
     <string name="diagnostics_copy">Kopírovat diagnostiku</string>
     <string name="diagnostics_copied">Diagnostika zkopírována</string>
@@ -938,8 +937,6 @@
     <string name="settings_translate_note">Překládejte aplikaci na Crowdin.</string>
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">Nahlásit chybu</string>
-    <string name="settings_support_coffee">Kupte mi kávu</string>
-    <string name="settings_support_coffee_note">Podpořte vývoj Shizuku-Next</string>
     <string name="settings_contributors">Přispěvatelé</string>
     <string name="settings_contributors_hint">Potažením prozkoumat · Přiblížit přibížením dvěma prsty · Klepnout pro detaily</string>
     <!--

@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">무선 디버깅을 사용해 시작합니다.</string>
     <string name="home_usb_adb_title"><![CDATA[USB 디버깅으로 시작]]></string>
     <string name="home_usb_adb_summary">USB 디버깅을 사용해 시작합니다.</string>
-    <string name="home_support_body">Shizuku-Next는 무료이며 광고가 없습니다. 커피 한 잔은 앱을 유지·관리하는 시간에 보탬이 됩니다.</string>
     <string name="diagnostics_title">진단 정보</string>
     <string name="diagnostics_copy">진단 정보 복사</string>
     <string name="diagnostics_copied">진단 정보를 복사했습니다</string>
@@ -909,8 +908,6 @@
     <string name="settings_translate_note">Crowdin에서 앱 번역에 참여하세요.</string>
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">버그 신고</string>
-    <string name="settings_support_coffee">커피 한 잔 후원하기</string>
-    <string name="settings_support_coffee_note">Shizuku-Next 개발을 후원합니다</string>
     <string name="settings_contributors">기여자</string>
     <string name="settings_contributors_hint">드래그하여 둘러보기 · 두 손가락으로 확대/축소 · 탭하여 자세히 보기</string>
     <!--

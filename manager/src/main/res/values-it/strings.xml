@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Si avvia utilizzando il debug wireless.</string>
     <string name="home_usb_adb_title"><![CDATA[Avvia tramite debug USB]]></string>
     <string name="home_usb_adb_summary">Si avvia utilizzando il debug USB.</string>
-    <string name="home_support_body">Shizuku-Next è gratuito e senza annunci. Un caffè contribuisce al tempo necessario per mantenerlo.</string>
     <string name="diagnostics_title">Diagnostica</string>
     <string name="diagnostics_copy">Copia diagnostica</string>
     <string name="diagnostics_copied">Diagnostica copiata</string>
@@ -937,8 +936,6 @@
     <string name="settings_translate_note">Traduci l\'app su Crowdin.</string>
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">Segnala un bug</string>
-    <string name="settings_support_coffee">Offrimi un caffè</string>
-    <string name="settings_support_coffee_note">Sostieni lo sviluppo di Shizuku-Next</string>
     <string name="settings_contributors">Collaboratori</string>
     <string name="settings_contributors_hint">Trascina per esplorare · Pizzica per ingrandire · Tocca per i dettagli</string>
     <!--

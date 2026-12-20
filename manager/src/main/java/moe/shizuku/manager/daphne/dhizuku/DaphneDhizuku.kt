@@ -35,39 +35,104 @@ import moe.shizuku.manager.app.AppActivity
 import moe.shizuku.manager.daphne.Priv
 import java.util.concurrent.ConcurrentHashMap
 
-/** Which apps may use Daphne as their Dhizuku server. Device-protected, so it works before unlock. */
+/**
+ * Which apps may use Daphne as their Dhizuku server.
+ *
+ * 1.0.0 lost every grant when Daphne was swiped from recents: the provider is the first thing a
+ * Dhizuku client touches after Daphne's process died, and providers are created (and can be
+ * called) before Application.onCreate has run, so the old store, which went through
+ * ShizukuApplication.appContext, threw on that first call and every check answered "denied".
+ * Now the store needs nothing but a Context, lives in one small file in device-protected storage
+ * (so the provider process, the UI process and direct boot all read the same thing, without a
+ * SharedPreferences cache going stale between processes), and a grant is (uid, package, signing
+ * certificate): a reinstall of the same app keeps it, a different app taking the uid does not.
+ */
 object DhizukuGrants {
-    private const val FILE = "daphne_dhizuku_grants"
-    private const val KEY = "granted"
+    private const val FILE = "daphne_dhizuku_grants.json"
+    private const val LEGACY_PREFS = "daphne_dhizuku_grants"
+    private const val LEGACY_KEY = "granted"
 
-    private val prefs: SharedPreferences
-        get() = ShizukuApplication.appContext.createDeviceProtectedStorageContext()
-            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private fun storage(ctx: Context): Context =
+        (ctx.applicationContext ?: ctx).let { if (it.isDeviceProtectedStorage) it else it.createDeviceProtectedStorageContext() }
 
-    private fun entry(pkg: String, uid: Int): String {
-        val installed = runCatching {
-            ShizukuApplication.appContext.packageManager.getPackageInfo(pkg, 0).firstInstallTime
-        }.getOrDefault(-1L)
-        return "$uid:$pkg:$installed"
-    }
+    private fun file(ctx: Context) = android.util.AtomicFile(java.io.File(storage(ctx).filesDir, FILE))
 
-    fun isGranted(uid: Int): Boolean {
-        val pkgs = ShizukuApplication.appContext.packageManager.getPackagesForUid(uid) ?: return false
-        val set = prefs.getStringSet(KEY, emptySet()).orEmpty()
-        return pkgs.any { entry(it, uid) in set }
+    private fun ctxOrApp(ctx: Context?): Context = ctx ?: ShizukuApplication.appContext
+
+    private fun signature(ctx: Context, pkg: String): String? = runCatching {
+        val pm = ctx.packageManager
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            val info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
+            if (info == null) null else if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+        } else {
+            @Suppress("DEPRECATION") pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures
+        }
+        val first = sigs?.firstOrNull() ?: return@runCatching null
+        java.security.MessageDigest.getInstance("SHA-256").digest(first.toByteArray()).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    @Synchronized
+    private fun read(ctx: Context): org.json.JSONArray {
+        val f = file(ctx)
+        val arr = runCatching { org.json.JSONArray(String(f.readFully(), Charsets.UTF_8)) }.getOrNull()
+        if (arr != null) return arr
+        // Migrate 1.0.0's "uid:pkg:firstInstallTime" set once.
+        val out = org.json.JSONArray()
+        runCatching {
+            storage(ctx).getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+                .getStringSet(LEGACY_KEY, emptySet()).orEmpty().forEach { e ->
+                    val parts = e.split(':')
+                    val uid = parts.getOrNull(0)?.toIntOrNull() ?: return@forEach
+                    val pkg = parts.getOrNull(1) ?: return@forEach
+                    out.put(org.json.JSONObject().put("uid", uid).put("pkg", pkg).put("sig", signature(ctx, pkg) ?: ""))
+                }
+        }
+        if (out.length() > 0) write(ctx, out)
+        return out
     }
 
     @Synchronized
-    fun setGranted(uid: Int, granted: Boolean) {
-        val pkgs = ShizukuApplication.appContext.packageManager.getPackagesForUid(uid) ?: return
-        val set = prefs.getStringSet(KEY, emptySet()).orEmpty().toMutableSet()
-        if (granted) pkgs.forEach { set.add(entry(it, uid)) }
-        else set.removeAll { it.startsWith("$uid:") }
-        prefs.edit().putStringSet(KEY, set).commit()
+    private fun write(ctx: Context, arr: org.json.JSONArray) {
+        val f = file(ctx)
+        val os = f.startWrite()
+        try {
+            os.write(arr.toString().toByteArray(Charsets.UTF_8)); f.finishWrite(os)
+        } catch (t: Throwable) {
+            f.failWrite(os); throw t
+        }
     }
 
-    fun grantedUids(): Set<Int> =
-        prefs.getStringSet(KEY, emptySet()).orEmpty().mapNotNull { it.substringBefore(':').toIntOrNull() }.toSet()
+    fun isGranted(uid: Int, context: Context? = null): Boolean = runCatching {
+        val ctx = ctxOrApp(context)
+        val pkgs = ctx.packageManager.getPackagesForUid(uid)?.toSet() ?: return@runCatching false
+        val arr = read(ctx)
+        (0 until arr.length()).map { arr.getJSONObject(it) }.any { g ->
+            g.optInt("uid", -1) == uid && g.optString("pkg") in pkgs && run {
+                val want = g.optString("sig")
+                // Signature unreadable (package visibility, early boot): uid + package still match.
+                want.isEmpty() || signature(ctx, g.optString("pkg")).let { it == null || it == want }
+            }
+        }
+    }.getOrDefault(false)
+
+    @Synchronized
+    fun setGranted(uid: Int, granted: Boolean, context: Context? = null) {
+        val ctx = ctxOrApp(context)
+        val arr = read(ctx)
+        val keep = org.json.JSONArray()
+        for (i in 0 until arr.length()) arr.getJSONObject(i).let { if (it.optInt("uid", -1) != uid) keep.put(it) }
+        if (granted) {
+            ctx.packageManager.getPackagesForUid(uid).orEmpty().forEach { pkg ->
+                keep.put(org.json.JSONObject().put("uid", uid).put("pkg", pkg).put("sig", signature(ctx, pkg) ?: ""))
+            }
+        }
+        write(ctx, keep)
+    }
+
+    fun grantedUids(context: Context? = null): Set<Int> = runCatching {
+        val arr = read(ctxOrApp(context))
+        (0 until arr.length()).map { arr.getJSONObject(it).optInt("uid", -1) }.filter { it >= 0 }.toSet()
+    }.getOrDefault(emptySet())
 }
 
 class DaphneDeviceAdminReceiver : DeviceAdminReceiver() {
@@ -79,8 +144,10 @@ class DaphneDeviceAdminReceiver : DeviceAdminReceiver() {
 
 class DaphneDhizukuService(context: Context, admin: ComponentName, client: IDhizukuClient?) :
     DhizukuService(context, admin, client) {
+    private val appContext: Context = context.applicationContext ?: context
+
     override fun checkCallingPermission(func: String?, callingUid: Int, callingPid: Int): Boolean =
-        DhizukuGrants.isGranted(callingUid)
+        DhizukuGrants.isGranted(callingUid, appContext)
 }
 
 class DaphneDhizukuProvider : DhizukuProvider() {
@@ -141,8 +208,16 @@ class DhizukuRequestActivity : AppActivity() {
             finish()
         }
         if (uid < 0 || listener == null || !DeviceOwner.isOwner(this)) { reply(false); return }
-        if (DhizukuGrants.isGranted(uid)) { reply(true); return }
-        if (uid !in DaphneDhizukuProvider.connectedUids) { reply(false); return }
+        if (DhizukuGrants.isGranted(uid, this)) { reply(true); return }
+        // Only an app that really talked to the provider may raise a prompt. The provider may have
+        // run in a process that has since died (the set is per process), so the launching app,
+        // as Android reports it, also counts when it owns that uid.
+        val referrerOwnsUid = runCatching {
+            val ref = referrer
+            ref?.scheme == "android-app" && ref.host != null &&
+                packageManager.getPackageUid(ref.host!!, 0) == uid
+        }.getOrDefault(false)
+        if (uid !in DaphneDhizukuProvider.connectedUids && !referrerOwnsUid) { reply(false); return }
 
         val pkgs = packageManager.getPackagesForUid(uid).orEmpty()
         val label = pkgs.firstOrNull()?.let { p ->
@@ -151,7 +226,7 @@ class DhizukuRequestActivity : AppActivity() {
         val dialog: AlertDialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.daphne_dhizuku_request_title)
             .setMessage(getString(R.string.daphne_dhizuku_request_message, label))
-            .setPositiveButton(R.string.daphne_allow) { _, _ -> DhizukuGrants.setGranted(uid, true); reply(true) }
+            .setPositiveButton(R.string.daphne_allow) { _, _ -> DhizukuGrants.setGranted(uid, true, this); reply(true) }
             .setNegativeButton(R.string.daphne_deny) { _, _ -> reply(false) }
             .setCancelable(false)
             .create()

@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Paganahin gamit ang Awángkáwad na pagdepurá.</string>
     <string name="home_usb_adb_title"><![CDATA[Simulán biya Pang-USB na pagdepurá]]></string>
     <string name="home_usb_adb_summary">Paganahin gamit ang Pang-USB na pagdepurá.</string>
-    <string name="home_support_body">Ang Shizuku-Next ay libre at walâng patalastás. Sa \'yong pakapé, direkta kang makatutulong sa pagpápanatíli nitó.</string>
     <string name="diagnostics_title">Surìng-aralín</string>
     <string name="diagnostics_copy">Kopyahín ang surìng-áral</string>
     <string name="diagnostics_copied">Kinopya ang surìng-áral</string>

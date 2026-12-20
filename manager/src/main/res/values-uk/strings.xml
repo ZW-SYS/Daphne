@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Починається за допомогою бездротового налагодження.</string>
     <string name="home_usb_adb_title"><![CDATA[Почати через USB налагодження]]></string>
     <string name="home_usb_adb_summary">Починається використання USB-налагодження.</string>
-    <string name="home_support_body">Shizuku-Next безплатний і не містить реклами. Чашка кави допоможе покрити час, витрачений на підтримку.</string>
     <string name="diagnostics_title">Діагностика</string>
     <string name="diagnostics_copy">Копіювати діагностику</string>
     <string name="diagnostics_copied">Діагностику скопійовано</string>
@@ -939,8 +938,6 @@
     <string name="settings_translate_note">Перекладайте застосунок на Crowdin.</string>
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">Повідомити про помилку</string>
-    <string name="settings_support_coffee">Пригостити мене кавою</string>
-    <string name="settings_support_coffee_note">Підтримайте розробку Shizuku-Next</string>
     <string name="settings_contributors">Вкладники</string>
     <string name="settings_contributors_hint">Перетягніть, щоб дослідити · Зведіть пальці, щоби масштабувати · Торкніться, аби переглянути деталі</string>
     <!--

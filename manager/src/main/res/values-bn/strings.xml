@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">হোম ওয়্যারলেস এডিবি সারাংশ।</string>
     <string name="home_usb_adb_title"><![CDATA[ইউএসবি ডিবাগিং এর মাধ্যমে শুরু করুন]]></string>
     <string name="home_usb_adb_summary">হোম_ইউএসবি_এডিবি_সারসংক্ষেপ।</string>
-    <string name="home_support_body">বাড়ি_সমর্থন_দেহ।</string>
     <string name="diagnostics_title">ডায়াগনস্টিকস</string>
     <string name="diagnostics_copy">ডায়াগনস্টিকস কপি করুন</string>
     <string name="diagnostics_copied">ডায়াগনস্টিকস করি হয়েছে</string>

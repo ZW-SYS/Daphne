@@ -155,7 +155,7 @@ internal object ContributorCredits {
             requestMethod = "GET"
             // raw.githubusercontent.com will serve a cached copy, which is exactly what is wanted
             // for a file that changes weekly.
-            setRequestProperty("User-Agent", "Shizuku-Next/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "Daphne/${BuildConfig.VERSION_NAME}")
         }
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {

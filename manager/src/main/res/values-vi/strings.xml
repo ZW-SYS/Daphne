@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Bắt đầu bằng cách sử dụng gỡ lỗi không dây.</string>
     <string name="home_usb_adb_title"><![CDATA[Khởi chạy qua gỡ lỗi USB]]></string>
     <string name="home_usb_adb_summary">Sử dụng cổng ADB hiện có để khởi động.</string>
-    <string name="home_support_body">Shizuku-Next miễn phí và không có quảng cáo. Sự giúp đỡ của bạn sẽ giúp nhà phát triển có thêm thời gian duy trì ứng dụng.</string>
     <string name="diagnostics_title">Chẩn đoán</string>
     <string name="diagnostics_copy">Sao chép chẩn đoán</string>
     <string name="diagnostics_copied">Thông tin chẩn đoán đã được sao chép</string>
@@ -898,8 +897,6 @@
     <string name="settings_translate_note">Dịch ứng dụng trên Crowdin.</string>
     <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">Báo cáo lỗi</string>
-    <string name="settings_support_coffee">Tặng nhà phát triển một ly cà phê</string>
-    <string name="settings_support_coffee_note">Hãy ủng hộ sự phát triển của Shizuku-Next</string>
     <string name="settings_contributors">Người đóng góp</string>
     <string name="settings_contributors_hint">Kéo để khám phá · Nhấn lại để zoom · Nhấp để xem chi tiết</string>
     <!--

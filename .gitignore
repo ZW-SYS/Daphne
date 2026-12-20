@@ -20,4 +20,6 @@ __pycache__/
 /key.jks
 *.jks
 *.keystore
-*.p12
+*.p12# FPA's public target-signing test key is part of the source (assets), not a secret.
+!/manager/src/main/assets/fpa/target-signing/public-test.p12
+keystore.properties

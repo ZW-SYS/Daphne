@@ -1,0 +1,172 @@
+From 159b6e2796bd8e5d083ee9c1caf71b912354b5ea Mon Sep 17 00:00:00 2001
+From: ZW-SYS <221800529+ZW-SYS@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 12:55:55 +0000
+Subject: [PATCH] Daphne: manager package/authority/cert, NDK r30 page-size
+ fix, sandbox SDK levels
+
+---
+ build.gradle                                              | 7 +++++++
+ core/core/build.gradle                                    | 6 +++---
+ core/core/src/main/cpp/fpacore.cpp                        | 2 +-
+ core/core/src/main/cpp/sigkiller/xh_util.c                | 8 ++++++++
+ .../src/main/java/fpa/core/remote/RemoteAccessBridge.java | 2 +-
+ core/loader/build.gradle                                  | 2 +-
+ hook/lsplant/build.gradle                                 | 2 +-
+ hook/pine/build.gradle                                    | 2 +-
+ settings.gradle                                           | 3 ++-
+ stub/android_stub/build.gradle                            | 2 +-
+ 10 files changed, 26 insertions(+), 10 deletions(-)
+
+diff --git a/build.gradle b/build.gradle
+index 99f3245..1f032c2 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -18,3 +18,10 @@ alias(libs.plugins.android.application) apply false
+ ext.fpaBuildNonce = java.util.UUID.randomUUID().toString().replace("-", "")
+ 
+ apply from: rootProject.file('gradle/fpa-packaging.gradle')
++
++// Daphne sandbox: only build-tools 37 / platforms 35-37 are installed here.
++subprojects {
++    pluginManager.withPlugin('com.android.library') {
++        android { buildToolsVersion = '37.0.0'; compileSdk = 36 }
++    }
++}
+diff --git a/core/core/build.gradle b/core/core/build.gradle
+index cf8e580..ccdcd67 100644
+--- a/core/core/build.gradle
++++ b/core/core/build.gradle
+@@ -4,8 +4,8 @@ plugins {
+ 
+ android {
+     namespace 'fpa.core'
+-    compileSdk 34
+-    ndkVersion '26.2.11394342'
++    compileSdk 36
++    ndkVersion "30.0.16248370"
+ 
+     buildFeatures {
+         aidl true
+@@ -43,7 +43,7 @@ android {
+     externalNativeBuild {
+         cmake {
+             path file('src/main/cpp/CMakeLists.txt')
+-            version '3.22.1'
++            version "3.30.5"
+         }
+     }
+ }
+diff --git a/core/core/src/main/cpp/fpacore.cpp b/core/core/src/main/cpp/fpacore.cpp
+index ca7c864..fbbc0a6 100644
+--- a/core/core/src/main/cpp/fpacore.cpp
++++ b/core/core/src/main/cpp/fpacore.cpp
+@@ -120,7 +120,7 @@ bool check_fpa_signature(JNIEnv *env) {
+     if (getPackageInfoAsUser == nullptr) {
+         return false;
+     }
+-    jstring packageName = env->NewStringUTF("fun.fpa");
++    jstring packageName = env->NewStringUTF("moe.shizuku.privileged.api");
+     // PackageManager.GET_SIGNING_CERTIFICATES
+     jobject packageInfo = env->CallObjectMethod(
+             packageManager, getPackageInfoAsUser, packageName, 0x08000000, 0);
+diff --git a/core/core/src/main/cpp/sigkiller/xh_util.c b/core/core/src/main/cpp/sigkiller/xh_util.c
+index 0e2dca2..14112ff 100644
+--- a/core/core/src/main/cpp/sigkiller/xh_util.c
++++ b/core/core/src/main/cpp/sigkiller/xh_util.c
+@@ -28,6 +28,14 @@
+ #include <link.h>
+ #include <string.h>
+ #include <stdio.h>
++
++/* Daphne: NDK r27+ no longer defines PAGE_SIZE/PAGE_MASK on arm64 (16 KB page devices). */
++#ifndef PAGE_SIZE
++#define PAGE_SIZE ((uintptr_t)getpagesize())
++#endif
++#ifndef PAGE_MASK
++#define PAGE_MASK (~(PAGE_SIZE - 1))
++#endif
+ #include <errno.h>
+ #include <sys/mman.h>
+ #include <sys/stat.h>
+diff --git a/core/core/src/main/java/fpa/core/remote/RemoteAccessBridge.java b/core/core/src/main/java/fpa/core/remote/RemoteAccessBridge.java
+index 911e96b..d3bf7f6 100644
+--- a/core/core/src/main/java/fpa/core/remote/RemoteAccessBridge.java
++++ b/core/core/src/main/java/fpa/core/remote/RemoteAccessBridge.java
+@@ -19,7 +19,7 @@ import fpa.remote.IRemoteAccessService;
+  */
+ public final class RemoteAccessBridge {
+     private static final String TAG = "FPARemoteAccess";
+-    private static final String AUTHORITY = "fun.fpa.FrameworkBridge";
++    private static final String AUTHORITY = "moe.shizuku.privileged.api.fpa.FrameworkBridge";
+     private static final Uri CONTENT_URI = Uri.parse("content://" + AUTHORITY);
+     private static final String METHOD_GET_REMOTE_ACCESS_BINDER = "getRemoteAccessBinder";
+     private static final String KEY_BINDER = "binder";
+diff --git a/core/loader/build.gradle b/core/loader/build.gradle
+index 5953f3c..f9de4f5 100644
+--- a/core/loader/build.gradle
++++ b/core/loader/build.gradle
+@@ -4,7 +4,7 @@ plugins {
+ 
+ android {
+     namespace 'fpa.loader.stub'
+-    compileSdk 34
++    compileSdk 36
+ 
+     defaultConfig {
+         minSdk 29
+diff --git a/hook/lsplant/build.gradle b/hook/lsplant/build.gradle
+index a3bcc0b..95619ff 100644
+--- a/hook/lsplant/build.gradle
++++ b/hook/lsplant/build.gradle
+@@ -4,7 +4,7 @@ plugins {
+ 
+ android {
+     namespace 'fpa.core.lsplant'
+-    compileSdk 34
++    compileSdk 36
+     ndkVersion '30.0.16248370'
+     buildFeatures { prefab true }
+ 
+diff --git a/hook/pine/build.gradle b/hook/pine/build.gradle
+index dd65e49..2c4ae75 100644
+--- a/hook/pine/build.gradle
++++ b/hook/pine/build.gradle
+@@ -4,7 +4,7 @@ plugins {
+ 
+ android {
+     namespace 'fpa.core.pine'
+-    compileSdk 34
++    compileSdk 36
+ 
+     defaultConfig {
+         minSdk 29
+diff --git a/settings.gradle b/settings.gradle
+index d973bb9..a855715 100644
+--- a/settings.gradle
++++ b/settings.gradle
+@@ -30,7 +30,8 @@ dependencyResolutionManagement {
+ }
+ 
+ rootProject.name = "FPA"
+-include ':AppManager'
++// Daphne: the manager is Daphne itself; only the runtime modules are built here
++// include ':AppManager'
+ 
+ include ':hook:lsplant'
+ include ':hook:pine'
+diff --git a/stub/android_stub/build.gradle b/stub/android_stub/build.gradle
+index 4123780..e8b8bcb 100644
+--- a/stub/android_stub/build.gradle
++++ b/stub/android_stub/build.gradle
+@@ -4,7 +4,7 @@ plugins {
+ 
+ android {
+     namespace 'fpa.stub_bridge'
+-    compileSdk 34
++    compileSdk 36
+ 
+     defaultConfig {
+         minSdk 29
+-- 
+2.47.3
+
