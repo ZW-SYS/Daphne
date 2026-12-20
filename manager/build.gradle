@@ -64,6 +64,9 @@ android {
         }
         resources {
             excludes += ["**"]
+            // Daphne: pinyin4j reads its tables as Java resources; "**" above would strip them
+            // and pinyin search would silently find nothing. pickFirsts wins over excludes.
+            pickFirsts += ["pinyindb/**"]
         }
     }
     androidResources {

@@ -19,6 +19,13 @@
 # Daphne: the Stellar client library unparcels this by name
 -keepnames class com.stellar.api.BinderContainer
 -keep class com.rosan.dhizuku.** { *; }
+# Daphne: Dhizuku-SERVER_API pulls in com.rosan.app_process, which reaches the hidden
+# android.app.LoadedApk by reflection/linkage at runtime (present on every device).
+-dontwarn android.app.LoadedApk
+-keep class com.rosan.app_process.** { *; }
+# Daphne: Stellar binder interfaces are matched by descriptor; keep them readable for clients/debugging.
+-keep class com.stellar.server.** { *; }
+-keep class moe.daphne.stellar.** { *; }
 
 # The manager reads hidden-compat's binders by name on Android 17, so the class and its
 # fields must keep their names. SystemServiceBinder.get() is called by name as well.
