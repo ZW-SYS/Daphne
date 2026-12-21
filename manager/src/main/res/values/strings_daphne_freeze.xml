@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Daphne 1.0.1: 工作模式 (Hail working modes) -->
+<resources>
+    <string name="daphne_mode_default">Idle (don\'t freeze)</string>
+    <string name="daphne_mode_shizuku_stop">Daphne (Shizuku) – Force stop</string>
+    <string name="daphne_mode_shizuku_disable">Daphne (Shizuku) – Disable</string>
+    <string name="daphne_mode_shizuku_hide">Daphne (Shizuku) – Hide</string>
+    <string name="daphne_mode_shizuku_suspend">Daphne (Shizuku) – Suspend</string>
+    <string name="daphne_mode_su_stop">Root – Force stop</string>
+    <string name="daphne_mode_su_disable">Root – Disable</string>
+    <string name="daphne_mode_su_hide">Root – Hide</string>
+    <string name="daphne_mode_su_suspend">Root – Suspend</string>
+    <string name="daphne_mode_dhizuku_hide">Dhizuku – Hide</string>
+    <string name="daphne_mode_dhizuku_suspend">Dhizuku – Suspend</string>
+    <string name="daphne_mode_owner_hide">Device owner – Hide</string>
+    <string name="daphne_mode_owner_suspend">Device owner – Suspend</string>
+    <string name="daphne_mode_island_hide">Island / Insular – Hide</string>
+    <string name="daphne_mode_island_suspend">Island / Insular – Suspend</string>
+    <string name="daphne_mode_privapp_stop">System app – Force stop</string>
+    <string name="daphne_mode_privapp_disable">System app – Disable</string>
+    <string name="daphne_mode_reason_service">Daphne\'s service is not running</string>
+    <string name="daphne_mode_reason_root">Root (su) not found</string>
+    <string name="daphne_mode_reason_owner">Daphne is not the device owner (set it up in the Dhizuku card)</string>
+    <string name="daphne_mode_reason_island">Island / Insular is not installed as profile owner</string>
+    <string name="daphne_mode_reason_privapp">Daphne is not installed as a privileged system app</string>
+    <string name="daphne_mode_idle_hint">Working mode is Idle: choose a working mode first</string>
+    <string name="daphne_mode_island_failed">Island / Insular refused the request</string>
+    <string name="daphne_unfreeze_failed">Could not unfreeze the app</string>
+    <string name="daphne_work_mode">Working mode</string>
+    <string name="daphne_work_mode_current">Working mode: %1$s</string>
+    <string name="daphne_freeze_failed">%1$s: %2$s</string>
+    <string name="daphne_freeze_busy">Working…</string>
+    <string name="daphne_freeze_state_stopped">Stopped</string>
+</resources>
