@@ -42,6 +42,27 @@ iamr0s/Dhizuku-API               9aa9470   (MIT)
     Built-in Dhizuku server (io.github.iamr0s:Dhizuku-SERVER_API 0.3.0, MIT),
     device-owner provider and permission request flow.
 
+BinTianqi/OwnDroid               5f945cc   (GPL-3.0)
+    https://github.com/BinTianqi/OwnDroid
+    增强 → 设备管理 (manager/.../daphne/owner/): app management (hide / suspend / block
+    uninstall / user-control-disabled incl. the hide work-around / metered data / permission
+    grant state / clear data / enable system app), user-restriction list, system options,
+    keyguard features and lock-screen policies, always-on VPN, private DNS, delegated scopes.
+    Re-implemented in Daphne's Compose UI on Daphne's own device-owner privilege.
+
+wxxsfxyzm/InstallerX-Revived     4c51e23   (GPL-3.0)
+    https://github.com/wxxsfxyzm/InstallerX-Revived
+    Locking the default installer through DevicePolicyManager.addPersistentPreferredActivity
+    (DhizukuPrivilegedService.setDefaultInstaller, same intent filter), extended to the launcher;
+    silent package install as device owner.
+
+iamr0s/Dhizuku (again)           (GPL-3.0)
+    Dhizuku 守护 (daphne/dhizuku/DhizukuKeepAlive.kt) follows Dhizuku's server/DaemonService +
+    DaemonReceiver (foreground service while owner; boot / locked boot / owner-change start).
+
+Hotaro26/brik (Apache-2.0), BugeStudioTeam/Buge-App-Manager (GPL-3.0)
+    Looked at for device-owner app-locking ideas; no code taken.
+
 thejaustin/ShizukuPlus           9c94db8   (Apache-2.0)
     https://github.com/thejaustin/ShizukuPlus
     SU bridge script (assets/daphne_su), Service Doctor checks, Dhizuku grant-store approach.
@@ -70,6 +91,11 @@ FPA (FunPatchApp) by HiCore / QTool   de92d57 = 3.8.1   (GPL-3.0)
       fun/fpa/utils/{DocumentHelper,DataUtils,FileUtils}.java, and FPA's copy of apkzlib
       (com/android/tools/build/apkzlib, Apache-2.0, from LSPatch/AOSP).
     - FPA's public target-signing test key (assets/fpa/target-signing/public-test.p12).
+    - 1.0.2: IXposedService for module apps (daphne/fpa/XposedService.kt) ported from FPA's
+      fun/fpa/scope/ModuleXposedServiceSupport.java (binder extras, provider delivery, caller
+      check, remote-preference diff format), and the libxposed service AIDL as shipped in FPA
+      (aidl/io/github/libxposed/service/*.aidl, libxposed, Apache-2.0); user install
+      (pm install-existing), dexopt and keep-alive commands after FPA's FPADaemonService.
     FPA itself embeds: LSPlant (LSPosed, LGPL-3.0) https://github.com/LSPosed/LSPlant,
     Pine (canyie, Anti 996 License) https://github.com/canyie/pine, Dobby (MIT), xHook (MIT).
 

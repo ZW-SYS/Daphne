@@ -5,7 +5,6 @@ import android.content.Context;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
-import org.xmlpull.v1.XmlPullParserFactory;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -34,9 +33,16 @@ public class AXMLEncoder {
      * 处理encodeString相关逻辑。
      */
     public byte[] encodeString(Context context, String xml) throws XmlPullParserException, IOException {
-        XmlPullParserFactory f = XmlPullParserFactory.newInstance();
-        f.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);
-        XmlPullParser p = f.newPullParser();
+        // Daphne: the framework parser directly. XmlPullParserFactory.newInstance() looked up a
+        // parser class list and, in R8 builds, ended up in ARSCLib's renamed copy of the xmlpull
+        // API ("Invalid parser class list"). android.util.Xml.newPullParser() is the platform
+        // KXmlParser with namespace processing already on.
+        XmlPullParser p = android.util.Xml.newPullParser();
+        try {
+            p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
+        } catch (XmlPullParserException ignored) {
+            // already on and fixed after construction on some releases
+        }
         p.setInput(new StringReader(xml));
         return encode(context,p);
     }

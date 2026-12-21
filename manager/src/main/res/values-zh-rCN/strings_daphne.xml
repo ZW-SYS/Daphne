@@ -112,4 +112,23 @@
     <string name="daphne_modules_xposed">Xposed（免 Root）</string>
     <string name="daphne_xposed_title">免 Root Xposed 模块加载</string>
     <string name="daphne_xposed_body">这里将放置 FPA / NPatch 风格的免 Root 模块加载器（通过修补应用 APK 来加载 LSPosed 类模块，无需 Root）。相关方案仍在分析中，本版本暂不实现。</string>
+    <!-- 1.0.2 -->
+    <string name="daphne_enhance_owner">设备管理</string>
+    <string name="daphne_dhizuku_keep_channel">Dhizuku 守护</string>
+    <string name="daphne_dhizuku_keep_title">Dhizuku 守护</string>
+    <string name="daphne_dhizuku_keep_text">正在保持 Dhizuku 服务可用，已授权的应用不会掉权限</string>
+    <string name="daphne_dhizuku_keep_summary">常驻一个低优先级通知，防止 Daphne 被冻结/清理后 Dhizuku 应用失去权限；并把 Daphne 加入电池白名单、禁止强停</string>
+    <string name="daphne_dhizuku_keep_harden">立即应用保活策略</string>
+    <string name="daphne_fpa_scope_pending">已保存。Daphne 服务未运行，作用域将在服务启动后自动写入</string>
+    <string name="daphne_owner_install_ok">安装成功</string>
+    <string name="daphne_fpa_restart_app">重启应用</string>
+    <string name="daphne_fpa_restart_done">已停止 %1$s，下次打开时加载新作用域</string>
+    <string name="daphne_fpa_other_users">安装到其他用户</string>
+    <string name="daphne_fpa_users_none">没有其他用户/分身（或 Daphne 服务未运行）</string>
+    <string name="daphne_fpa_user_installed">已安装到用户 %1$d</string>
+    <string name="daphne_fpa_dexopt">Dexopt</string>
+    <string name="daphne_fpa_dexopt_done">Dexopt 完成</string>
+    <string name="daphne_fpa_auto_saved">已自动保存到 %1$s</string>
+    <string name="daphne_fpa_imported">已从现有作用域文件导入（FPA 原版设置）</string>
+    <string name="daphne_fpa_xposed_service">已向 %1$d 个现代模块推送 Xposed 服务</string>
 </resources>

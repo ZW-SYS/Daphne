@@ -112,4 +112,23 @@
     <string name="daphne_modules_xposed">Xposed (rootless)</string>
     <string name="daphne_xposed_title">Rootless Xposed module loader</string>
     <string name="daphne_xposed_body">A loader in the style of FPA / NPatch (patching an app’s APK to load LSPosed-style modules without root) will live here. It is still being analysed and is intentionally not part of this build.</string>
+    <!-- 1.0.2 -->
+    <string name="daphne_enhance_owner">Device admin</string>
+    <string name="daphne_dhizuku_keep_channel">Dhizuku keep-alive</string>
+    <string name="daphne_dhizuku_keep_title">Dhizuku keep-alive</string>
+    <string name="daphne_dhizuku_keep_text">Keeping Dhizuku available so authorized apps keep their access</string>
+    <string name="daphne_dhizuku_keep_summary">A low-importance ongoing notification keeps Dhizuku clients working after Daphne leaves the screen; also whitelists Daphne from battery limits and force stop</string>
+    <string name="daphne_dhizuku_keep_harden">Apply keep-alive policies now</string>
+    <string name="daphne_fpa_scope_pending">Saved. Daphne\'s service is not running; the scope is written as soon as it starts</string>
+    <string name="daphne_owner_install_ok">Installed</string>
+    <string name="daphne_fpa_restart_app">Restart app</string>
+    <string name="daphne_fpa_restart_done">Stopped %1$s; the new scope loads on its next start</string>
+    <string name="daphne_fpa_other_users">Install for another user</string>
+    <string name="daphne_fpa_users_none">No other users / clone spaces (or Daphne\'s service is not running)</string>
+    <string name="daphne_fpa_user_installed">Installed for user %1$d</string>
+    <string name="daphne_fpa_dexopt">Dexopt</string>
+    <string name="daphne_fpa_dexopt_done">Dexopt done</string>
+    <string name="daphne_fpa_auto_saved">Saved to %1$s</string>
+    <string name="daphne_fpa_imported">Imported from the existing scope file (set by FPA)</string>
+    <string name="daphne_fpa_xposed_service">Xposed service pushed to %1$d modern modules</string>
 </resources>

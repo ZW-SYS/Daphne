@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -265,6 +266,27 @@ private fun DhizukuCard() {
                         OutlinedButton(onClick = {
                             owner = !DeviceOwner.deactivate(context)
                         }) { Text(stringResource(R.string.daphne_dhizuku_deactivate)) }
+                        var keep by remember { mutableStateOf(moe.shizuku.manager.daphne.dhizuku.DhizukuKeepAlive.isEnabled(context)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.daphne_dhizuku_keep_title), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(R.string.daphne_dhizuku_keep_summary), style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = keep, onCheckedChange = {
+                                keep = it
+                                moe.shizuku.manager.daphne.dhizuku.DhizukuKeepAlive.setEnabled(context, it)
+                                if (!it) moe.shizuku.manager.daphne.dhizuku.DhizukuKeepAlive.soften(context)
+                            })
+                        }
+                        if (keep) TextButton(enabled = !busy, onClick = {
+                            busy = true
+                            scope.launch {
+                                val report = withContext(Dispatchers.IO) { moe.shizuku.manager.daphne.dhizuku.DhizukuKeepAlive.harden(context) }
+                                busy = false
+                                Toast.makeText(context, report.take(400), Toast.LENGTH_LONG).show()
+                            }
+                        }) { Text(stringResource(R.string.daphne_dhizuku_keep_harden)) }
                     }
                     val pm = context.packageManager
                     for (uid in grants) {

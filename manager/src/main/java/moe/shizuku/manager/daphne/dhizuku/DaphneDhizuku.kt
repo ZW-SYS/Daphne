@@ -139,6 +139,12 @@ class DaphneDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
         Toast.makeText(context, R.string.daphne_dhizuku_admin_enabled, Toast.LENGTH_SHORT).show()
+        DhizukuKeepAlive.ensure(context, "admin enabled")
+    }
+
+    override fun onProfileProvisioningComplete(context: Context, intent: Intent) {
+        super.onProfileProvisioningComplete(context, intent)
+        DhizukuKeepAlive.ensure(context, "provisioning complete")
     }
 }
 
@@ -159,6 +165,8 @@ class DaphneDhizukuProvider : DhizukuProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         connectedUids.add(Binder.getCallingUid())
+        // A client connecting is the moment the binder it gets must stay alive (see DhizukuKeepAlive).
+        context?.let { c -> runCatching { DhizukuKeepAlive.ensure(c, "client") } }
         return super.call(method, arg, extras)
     }
 
@@ -180,15 +188,18 @@ object DeviceOwner {
     fun activate(context: Context): Pair<Boolean, String> {
         val flat = component(context).flattenToShortString()
         val r = Priv.exec("dpm set-device-owner $flat")
-        return (isOwner(context)) to (r?.second ?: context.getString(R.string.daphne_service_not_running))
+        val ok = isOwner(context)
+        if (ok) DhizukuKeepAlive.ensure(context, "activated")
+        return ok to (r?.second ?: context.getString(R.string.daphne_service_not_running))
     }
 
     @Suppress("DEPRECATION")
     fun deactivate(context: Context): Boolean = runCatching {
+        DhizukuKeepAlive.soften(context)
         val dpm = context.getSystemService(DevicePolicyManager::class.java)
         if (dpm.isDeviceOwnerApp(context.packageName)) dpm.clearDeviceOwnerApp(context.packageName)
         else if (Build.VERSION.SDK_INT >= 24 && dpm.isProfileOwnerApp(context.packageName)) dpm.clearProfileOwner(component(context))
-        !isOwner(context)
+        (!isOwner(context)).also { DhizukuKeepAlive.ensure(context, "deactivated") }
     }.getOrDefault(false)
 }
 

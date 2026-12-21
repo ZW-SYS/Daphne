@@ -12,9 +12,6 @@ import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.io.Writer
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.zip.ZipFile
 
 /** What to patch: the APKs, copied into Daphne's cache so the patch never depends on the originals. */
@@ -94,10 +91,11 @@ class PatchJob(private val ctx: Context, val source: PatchSource, val options: P
         finished.value = true
     }
 
+    /** FPA's output name: Download/FPA/FPA_Patch_<app>_<version>.apk. */
     fun outputName(): String {
-        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT).format(Date())
         val safe = source.label.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
-        return "${safe}_${source.versionName.replace(Regex("[^0-9A-Za-z._-]"), "")}_Patch_$ts.apk"
+        val ver = source.versionName.replace(Regex("[^0-9A-Za-z._-]"), "")
+        return "FPA_Patch_${safe}_$ver.apk"
     }
 
     companion object {

@@ -117,22 +117,74 @@ class RemoteAccess private constructor(private val ctx: Context) : IRemoteAccess
     }
 
     override fun requestRemotePreferences(module: String?, group: String?): Bundle {
-        enforce(module)
-        val map = read(prefFile(module!!, group ?: ""))
-        return Bundle().apply { putSerializable("map", HashMap(map) as Serializable) }
+        enforce(module); return prefsBundle(module!!, group)
     }
 
     override fun updateRemotePreferences(module: String?, group: String?, diff: Bundle?) {
-        enforce(module)
-        val f = prefFile(module!!, group ?: "")
-        val map = if (diff?.getBoolean("clear") == true) LinkedHashMap() else read(f)
-        diff?.getStringArrayList("delete")?.forEach { map.remove(it) }
-        diff?.getBundle("put")?.let { b -> b.keySet().forEach { k -> @Suppress("DEPRECATION") map[k] = b.get(k) } }
-        write(f, map)
+        enforce(module); applyDiff(module!!, group, diff)
     }
 
     override fun deleteRemotePreferences(module: String?, group: String?) {
         enforce(module); prefFile(module!!, group ?: "").delete()
+    }
+
+    // ---- shared with DaphneXposedService (the module's own side), which checks its caller itself
+
+    /** {"map": HashMap (Serializable), "bundle": Bundle} – both shapes the Xposed API readers use. */
+    internal fun prefsBundle(module: String, group: String?): Bundle {
+        if (!SAFE.matches(module)) throw RemoteException("bad module")
+        val map = read(prefFile(module, group ?: ""))
+        val bundle = Bundle()
+        map.forEach { (k, v) ->
+            when (v) {
+                is String -> bundle.putString(k, v); is Boolean -> bundle.putBoolean(k, v)
+                is Int -> bundle.putInt(k, v); is Long -> bundle.putLong(k, v); is Float -> bundle.putFloat(k, v)
+                is Set<*> -> bundle.putStringArrayList(k, ArrayList(v.map { it.toString() }))
+            }
+        }
+        return Bundle().apply { putSerializable("map", HashMap(map) as Serializable); putBundle("bundle", bundle) }
+    }
+
+    /** Same diff shapes FPA's daemon accepts: clear / delete (list or array) / put (Bundle or Map). */
+    @Suppress("DEPRECATION")
+    internal fun applyDiff(module: String, group: String?, diff: Bundle?) {
+        if (!SAFE.matches(module)) throw RemoteException("bad module")
+        val f = prefFile(module, group ?: "")
+        val map = if (diff?.getBoolean("clear") == true) LinkedHashMap() else read(f)
+        (diff?.getStringArrayList("delete") ?: diff?.getStringArray("delete")?.toList())?.forEach { map.remove(it) }
+        diff?.getBundle("put")?.let { b -> b.keySet().forEach { k -> normalize(b.get(k))?.let { map[k] = it } } }
+        (runCatching { diff?.getSerializable("put") }.getOrNull() as? Map<*, *>)?.forEach { (k, v) ->
+            if (k is String) normalize(v)?.let { map[k] = it }
+        }
+        write(f, map)
+    }
+
+    private fun normalize(v: Any?): Any? = when (v) {
+        null -> null
+        is String, is Boolean, is Int, is Long, is Float -> v
+        is Double -> v.toFloat()
+        is Short -> v.toInt(); is Byte -> v.toInt()
+        is CharSequence -> v.toString()
+        is Array<*> -> v.map { it.toString() }.toCollection(LinkedHashSet())
+        is Collection<*> -> v.map { it.toString() }.toCollection(LinkedHashSet())
+        else -> null
+    }
+
+    internal fun moduleFiles(module: String): Array<String> {
+        if (!SAFE.matches(module)) throw RemoteException("bad module")
+        return filesDir(module).list()?.sorted()?.toTypedArray() ?: emptyArray()
+    }
+
+    /** Read-write for the module itself (it writes the files the hooked app later reads). */
+    internal fun openModuleFile(module: String, name: String?): ParcelFileDescriptor {
+        if (!SAFE.matches(module)) throw RemoteException("bad module")
+        val f = File(filesDir(module), safe(name))
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_READ_WRITE)
+    }
+
+    internal fun deleteModuleFile(module: String, name: String?): Boolean {
+        if (!SAFE.matches(module)) throw RemoteException("bad module")
+        val f = File(filesDir(module), safe(name)); return !f.exists() || f.delete()
     }
 
     private fun filesDir(module: String) = File(File(root(), module), "files").apply { mkdirs() }

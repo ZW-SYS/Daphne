@@ -118,3 +118,10 @@ any META-INF signature, verifies the aligned APK is unsigned, then signs a copy 
 `keys/daphne-release.jks` (password in `keys/keystore.properties`, never committed) using apksigner
 v1+v2+v3, verifies it with `--print-certs`, prints badging and writes `out/SHA256.txt`.
 On a normal machine with an NDK you can restore the CMake block from `f0813d9` instead of the prebuilt libs.
+
+## 1.0.2（2026-12-21）
+- Dhizuku 保活：`daphne/dhizuku/DhizukuKeepAlive.kt`（前台服务 specialUse + setUserControlDisabledPackages + deviceidle/appops/standby）。开关在 授权 → Dhizuku 卡片 → 详情。
+- 设备管理：`daphne/owner/`（参考 OwnDroid / InstallerX Revived / Dhizuku 行为重写，均 GPL-3.0）。
+- R8：`Shizuku#newProcess` 被反射调用，需 `-keep`（1.0.1 因此所有特权 shell 命令失败）；AXML 改用系统 XmlPullParser，keep `org.xmlpull.v1.**`、`fun.fpa.**`。
+- FPA：新增 Xposed 服务推送（fpa/XposedService.kt）、输出自动存 Download/FPA、作用域页重启/其他用户安装/Dexopt。沙箱测试脚本 scripts/fpa-e2e/。
+- 全部未真机测试。

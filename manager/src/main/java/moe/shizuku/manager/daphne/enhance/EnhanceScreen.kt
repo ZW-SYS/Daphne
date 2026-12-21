@@ -93,14 +93,14 @@ import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.screen.LabsScreen
 
-/** The 增强 tab: 硬件与体验 (Daphne) and 工具箱 (Shizuku-Next's Labs, unchanged). */
+/** The 增强 tab: 硬件与体验 (Daphne), 设备管理 (Daphne, device owner) and 工具箱 (Shizuku-Next's Labs, unchanged). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnhanceTab(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            val labels = listOf(R.string.daphne_enhance_hw, R.string.daphne_enhance_tools)
+            val labels = listOf(R.string.daphne_enhance_hw, R.string.daphne_enhance_owner, R.string.daphne_enhance_tools)
             labels.forEachIndexed { i, l ->
                 SegmentedButton(
                     selected = page == i,
@@ -110,7 +110,11 @@ fun EnhanceTab(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
             }
         }
         AnimatedContent(targetState = page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "enhancePage") { p ->
-            if (p == 0) HardwarePage(bottomPadding) else LabsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
+            when (p) {
+                0 -> HardwarePage(bottomPadding)
+                1 -> moe.shizuku.manager.daphne.owner.OwnerPage(bottomPadding)
+                else -> LabsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
+            }
         }
     }
 }

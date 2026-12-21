@@ -186,8 +186,15 @@ public class AXMLDecoder {
 		int attributeValueData = xmlParser.getAttributeValueData(index);
 
 		switch (attributeValueType) {
-			case TypedValue.TYPE_STRING:
-				return xmlParser.getAttributeValue(index);
+			case TypedValue.TYPE_STRING: {
+				// Daphne: the encoder re-types values by their look (ValueChunk.types), so a string
+				// such as versionName="5.10" or meta-data value="123456" came back as a float/int
+				// ("5.1", and getString() on the meta-data returned null). Mark such strings with
+				// ValueChunk's explicit "!!" prefix so they stay strings.
+				String v = xmlParser.getAttributeValue(index);
+				if (v != null && (v.startsWith("!") || LOOKS_TYPED.matcher(v).matches())) return "!!" + v;
+				return v;
+			}
 
 			case TypedValue.TYPE_ATTRIBUTE:
 				return "?" + String.format("%08x", attributeValueData);
@@ -228,6 +235,12 @@ public class AXMLDecoder {
 		return (float)(complex & 0xFFFFFF00)*RADIX_MULTS[(complex >> 4) & 3];
 	}
 	
+	/** Same alternatives as ValueChunk.types: what the encoder would not keep as a string. */
+	private static final java.util.regex.Pattern LOOKS_TYPED = java.util.regex.Pattern.compile(
+			"^(?:@null|@\\+?(?:\\w+:)?\\w+/\\w+|@(?:\\w+:)?[0-9a-zA-Z]+|true|false|[-+]?\\d+|0x[0-9a-zA-Z]+"
+					+ "|[-+]?\\d+(?:\\.\\d+)?|[-+]?\\d+(?:\\.\\d+)?(?:dp|dip|in|px|sp|pt|mm)|[-+]?\\d+(?:\\.\\d+)?(?:%)"
+					+ "|\\#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|match_parent|wrap_content|fill_parent)$");
+
 	private static final float[] RADIX_MULTS = {
 		0.00390625F, 3.051758E-005F, 1.192093E-007F, 4.656613E-010F
 	};

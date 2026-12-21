@@ -69,8 +69,15 @@ object Fpa {
     const val BYPASS_HOOK = 2
     const val BYPASS_MIX = 3
 
+    @Volatile private var listening = false
+
     fun init(ctx: Context) {
         if (FPAApp.appContext == null) FPAApp.appContext = ctx.applicationContext ?: ctx
+        if (!listening) {
+            listening = true
+            // Sticky: runs at once when the service is already up, and again after each restart.
+            runCatching { rikka.shizuku.Shizuku.addBinderReceivedListenerSticky(binderListener) }
+        }
     }
 
     private fun userId() = android.os.Process.myUid() / 100000
@@ -206,7 +213,7 @@ object Fpa {
         }.getOrDefault(emptyMap())
     }
 
-    private fun saveScope(ctx: Context, target: String, map: Map<String, ScopeEntry>) {
+    internal fun saveScope(ctx: Context, target: String, map: Map<String, ScopeEntry>) {
         val o = JSONObject()
         map.forEach { (k, v) -> o.put(k, JSONObject().put("enabled", v.enabled).put("api", v.api)) }
         scopePrefs(ctx).edit().putString(target, o.toString()).apply()
@@ -231,9 +238,12 @@ object Fpa {
     }
 
     /**
-     * Writes the scope file of [target]. Through Daphne's service (shell may write every app's
-     * Android/media directory, and the target app may read its own), so Daphne needs no all-files
-     * access; directly when Daphne happens to have it. Returns null on success, else the error.
+     * Writes the scope file of [target]. Through Daphne's service (shell or root may write every
+     * app's Android/media directory, and the target app may read its own), so Daphne needs no
+     * all-files access; directly when Daphne happens to have that access. When neither works the
+     * change stays in Daphne's prefs, the target is remembered as pending and written as soon as
+     * the service is back ([flushPending]). Returns null when the file was written, otherwise a
+     * message for the user.
      */
     fun syncScopeFile(ctx: Context, target: String): String? {
         val json = scopeJson(ctx, target)
@@ -241,14 +251,72 @@ object Fpa {
         val dir = path.substringBeforeLast('/')
         if (Priv.available()) {
             val b64 = Base64.encodeToString(json.toByteArray(), Base64.NO_WRAP)
-            val r = Priv.exec("mkdir -p ${Priv.q(dir)} && echo ${Priv.q(b64)} | base64 -d > ${Priv.q(path)}")
-            if (r != null && r.first == 0) return null
+            val r = Priv.exec("mkdir -p ${Priv.q(dir)} && echo ${Priv.q(b64)} | base64 -d > ${Priv.q(path)} && chmod 0664 ${Priv.q(path)}")
+            if (r != null && r.first == 0) { setPending(ctx, target, false); return null }
             Log.w(TAG, "scope via service failed: ${r?.second}")
         }
-        return runCatching {
-            File(dir).mkdirs(); File(path).writeText(json); null
-        }.getOrElse { ctx.getString(moe.shizuku.manager.R.string.daphne_fpa_scope_write_failed) }
+        val direct = runCatching { File(dir).mkdirs(); File(path).writeText(json); true }.getOrDefault(false)
+        if (direct) { setPending(ctx, target, false); return null }
+        setPending(ctx, target, true)
+        return ctx.getString(moe.shizuku.manager.R.string.daphne_fpa_scope_pending)
     }
+
+    private fun pendingPrefs(ctx: Context) = ctx.getSharedPreferences("daphne_fpa", Context.MODE_PRIVATE)
+
+    @Synchronized
+    private fun setPending(ctx: Context, target: String, pending: Boolean) {
+        val cur = pendingPrefs(ctx).getStringSet("pending_scope", emptySet()).orEmpty().toMutableSet()
+        if (if (pending) cur.add(target) else cur.remove(target)) pendingPrefs(ctx).edit().putStringSet("pending_scope", cur).apply()
+    }
+
+    /** Writes every scope that could not be written while Daphne's service was down. */
+    fun flushPending(ctx: Context) {
+        if (!Priv.available()) return
+        pendingPrefs(ctx).getStringSet("pending_scope", emptySet()).orEmpty().toList().forEach { runCatching { syncScopeFile(ctx, it) } }
+    }
+
+    private val binderListener = rikka.shizuku.Shizuku.OnBinderReceivedListener {
+        FPAApp.appContext?.let { c -> Thread({ flushPending(c); XposedServicePush.onServiceAvailable(c) }, "daphne-fpa-flush").start() }
+    }
+
+    /**
+     * The scope file as it is on disk, read through the service: the original FPA app (or a
+     * module asking for scope) may have written it. Module package -> api level.
+     */
+    fun readScopeFile(target: String): Map<String, Int>? {
+        val raw = (if (Priv.available()) Priv.out("cat ${Priv.q(scopeFilePath(target))}") else null)
+            ?: runCatching { File(scopeFilePath(target)).readText() }.getOrNull()
+            ?: return null
+        return runCatching {
+            val t = raw.trim()
+            val arr = if (t.startsWith("[")) JSONArray(t) else JSONObject(t).optJSONArray("scopes") ?: JSONArray()
+            val out = LinkedHashMap<String, Int>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val pkg = o.optString("packageName").ifEmpty { o.optString("pkg") }
+                if (pkg.isEmpty()) continue
+                if (o.has("globalEnable") && !o.optBoolean("globalEnable", true)) continue
+                out[pkg] = o.optInt("useApiLevel", 0)
+            }
+            out
+        }.getOrNull()
+    }
+
+    /**
+     * Daphne has nothing for [target] yet but a scope file exists (a patch made by FPA itself, or
+     * Daphne's prefs were cleared): take the file over, so switching from FPA keeps the scopes.
+     */
+    fun importScopeIfUnknown(ctx: Context, target: String): Boolean {
+        if (scopePrefs(ctx).contains(target)) return false
+        val file = readScopeFile(target) ?: return false
+        if (file.isEmpty()) return false
+        saveScope(ctx, target, file.mapValues { ScopeEntry(true, it.value) })
+        return true
+    }
+
+    /** Targets on which [module] is enabled (for the module's own IXposedService.getScope). */
+    fun targetsOf(ctx: Context, module: String): List<String> =
+        scopePrefs(ctx).all.keys.filter { scope(ctx, it)[module]?.enabled == true }
 
     fun setScope(ctx: Context, target: String, module: String, entry: ScopeEntry): String? {
         val m = scope(ctx, target).toMutableMap()
@@ -309,9 +377,9 @@ object Fpa {
 
     // ---------------------------------------------------------------- output / install
 
-    /** Copies [file] to Download/Daphne/[name]; returns the shown path, or throws. */
+    /** Copies [file] to Download/FPA/[name] (FPA's own output folder); returns the shown path, or throws. */
     fun copyToDownload(ctx: Context, file: File, name: String): String {
-        val rel = Environment.DIRECTORY_DOWNLOADS + "/Daphne"
+        val rel = Environment.DIRECTORY_DOWNLOADS + "/FPA"
         if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -325,10 +393,10 @@ object Fpa {
             values.clear(); values.put(MediaStore.Downloads.IS_PENDING, 0)
             ctx.contentResolver.update(uri, values, null, null)
         } else {
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Daphne").apply { mkdirs() }
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "FPA").apply { mkdirs() }
             FileOutputStream(File(dir, name)).use { out -> FileInputStream(file).use { it.copyTo(out) } }
         }
-        return "Download/Daphne/$name"
+        return "Download/FPA/$name"
     }
 
     sealed class InstallResult {
@@ -370,6 +438,24 @@ object Fpa {
             stage.deleteRecursively()
         }
     }
+
+    /** Stops [pkg] so the next start loads the changed scope (modules are loaded at app start). */
+    fun forceStop(pkg: String): Boolean = Priv.ok("am force-stop ${Priv.q(pkg)}")
+
+    /** Users of the device (id to name), through the service. */
+    fun users(): List<Pair<Int, String>> {
+        val out = Priv.out("pm list users") ?: return emptyList()
+        return Regex("UserInfo\\{(\\d+):([^:}]*)").findAll(out).map { it.groupValues[1].toInt() to it.groupValues[2] }.toList()
+    }
+
+    /** FPA's 用户管理: makes an installed (patched) app available to another user / clone space. */
+    fun installForUser(pkg: String, userId: Int): String? {
+        val r = Priv.exec("pm install-existing --user $userId ${Priv.q(pkg)}") ?: return "no service"
+        return if (r.first == 0 && !r.second.contains("Failure", true)) null else r.second
+    }
+
+    /** dexopt like FPA (verify), so a freshly patched app does not start on stale compiled code. */
+    fun dexopt(pkg: String): Boolean = Priv.ok("cmd package compile -m verify -f ${Priv.q(pkg)}")
 
     fun uninstallPrivileged(pkg: String): Boolean =
         Priv.exec("pm uninstall --user current ${Priv.q(pkg)}")?.second?.contains("Success") == true

@@ -7,7 +7,10 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import java.io.File
 
-/** Install without Daphne's service: a PackageInstaller session, confirmed by the user in Android's UI. */
+/**
+ * Install without Daphne's service: a PackageInstaller session, confirmed by the user in Android's UI –
+ * or silently when Daphne is the device owner (the platform skips the confirmation for the owner).
+ */
 object SessionInstaller {
     const val ACTION = "moe.shizuku.privileged.api.FPA_INSTALL_RESULT"
 
@@ -34,6 +37,8 @@ object SessionInstaller {
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { context.startActivity(confirm) }
+            } else if (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999) == PackageInstaller.STATUS_SUCCESS) {
+                android.widget.Toast.makeText(context, moe.shizuku.manager.R.string.daphne_owner_install_ok, android.widget.Toast.LENGTH_SHORT).show()
             } else {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 if (msg != null) android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()

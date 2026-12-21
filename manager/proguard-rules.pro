@@ -122,3 +122,31 @@
 -dontwarn com.google.auto.value.**
 -dontwarn javax.lang.model.**
 -dontwarn afu.org.checkerframework.**
+
+# Daphne 1.0.2 – reflective / name-bound paths found in 1.0.1 release builds
+# (1) ARSCLib bundles its own copy of the org.xmlpull.v1 API. R8 repackaged that copy into
+#     rikka.shizuku.* (XmlPullParserException -> rikka.shizuku.kc1), so the app's renamed
+#     XmlPullParserFactory was used instead of the framework one and FPA's AXMLEncoder failed with
+#     "Invalid parser class list ... rikka.shizuku.Ku has no zero argument constructor". Keeping the
+#     names lets the framework classes (boot class path, loaded first) win again.
+-keep class org.xmlpull.v1.** { *; }
+-keep class org.kxml2.** { *; }
+-dontwarn org.xmlpull.v1.**
+# (2) FPA's AXML chunks instantiate their header classes from the generic superclass
+#     (getGenericSuperclass / getActualTypeArguments) and inner-class constructors by reflection.
+-keepattributes Signature,InnerClasses,EnclosingMethod,Exceptions
+-keep class fun.fpa.** { *; }
+-keepclassmembers class fun.fpa.** { <init>(...); }
+# (3) Priv / ShizukuShell / SettingsHelper / ShellSession reach the private Shizuku#newProcess by
+#     name. 1.0.1 shipped with it renamed away, so every privileged shell command from the app
+#     process returned null ("请先启动 Daphne 服务" while the service ran).
+#     -keepclassmembers was not enough: it only applies to classes that are instantiated, and
+#     Shizuku is all static, so the method was still removed. -keep keeps it (and the class name).
+-keep class rikka.shizuku.Shizuku {
+    private static *** newProcess(...);
+}
+# (4) libxposed service interface: modules match the descriptor; keep it readable.
+-keep class io.github.libxposed.service.** { *; }
+# (5) Device-admin receiver and keep-alive service are referenced from the manifest only.
+-keep class moe.shizuku.manager.daphne.dhizuku.** { *; }
+-keep class moe.shizuku.manager.daphne.owner.** { *; }

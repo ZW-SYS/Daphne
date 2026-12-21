@@ -68,6 +68,11 @@ public class ValueChunk extends Chunk<Chunk.EmptyHeader> {
         this.attrChunk = parent;
     }
 
+    /** Daphne: the string as written (explicit "!!" marker removed), for the raw-value index. */
+    String stringValue() {
+        return type == 0x03 ? realString : null;
+    }
+
     /**
      * 处理preWrite相关逻辑。
      */

@@ -228,6 +228,30 @@
             </intent-filter>
         </receiver>
 
+        <!-- Daphne 1.0.2: Dhizuku 守护. Keeps the process that hosts every Dhizuku client's binder
+             out of the cached/frozen state while Daphne is device owner (see DhizukuKeepAlive). -->
+        <service
+            android:name=".daphne.dhizuku.DhizukuKeepAliveService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Daphne is the device owner and serves the Dhizuku API: other apps the user authorized hold a binder that lives in this process. If the process is frozen or killed after the user leaves the app, those apps lose device-owner access until restarted. This low-importance service keeps the process available; it does no work of its own and can be switched off in the app." />
+        </service>
+        <receiver
+            android:name=".daphne.dhizuku.DhizukuKeepAliveReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.DEVICE_OWNER_CHANGED" />
+                <action android:name="android.app.action.PROFILE_OWNER_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <activity
             android:name=".daphne.dhizuku.DhizukuRequestActivity"
             android:excludeFromRecents="true"

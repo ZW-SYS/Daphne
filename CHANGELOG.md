@@ -1,5 +1,39 @@
 # 更新日志
 
+## 1.0.2（versionCode 14102，`1.0.2-daphne`）
+
+> 与 1.0.1 同一把发布密钥签名，可直接覆盖升级。
+
+### 修复
+- **Dhizuku 划掉后台约 1 分钟就失效**（Android 12+ 的缓存进程冻结 / 厂商清理会让 Daphne 进程里的 Dhizuku Binder 失效，授权记录还在但调用全失败）：新增 **Dhizuku 守护**（默认开启，「授权 → Dhizuku → 详情」可关）——
+  - Daphne 是设备/资料所有者时常驻一个低优先级前台服务（通知渠道「Dhizuku 守护」，`specialUse` 类型），在打开应用、开机（含首次解锁前 `LOCKED_BOOT_COMPLETED`）、应用更新、成为设备所有者以及每次有 Dhizuku 应用连接时自动启动；与 Dhizuku 原版的 DaemonService 做法相同。
+  - 作为设备所有者把 Daphne 加入 `setUserControlDisabledPackages`（Android 11+：禁止强停/清数据，并免受待机限制）；Daphne 服务运行时再执行 `cmd deviceidle whitelist +包名`、`cmd appops set 包名 RUN_IN_BACKGROUND / RUN_ANY_IN_BACKGROUND allow`、`am set-standby-bucket 包名 active`。可在详情里点「立即应用保活策略」查看每一步结果。
+  - 新版 Dhizuku-API 客户端在 Binder 断开后会自己重新连接（Provider 会冷启动 Daphne 并直接给出 Binder）；老版本客户端没有重连逻辑，只能靠守护避免断开。
+- **FPA 打包卡在「修改 Manifest」**（`Invalid parser class list … rikka.shizuku.Ku has no zero argument constructor`）：发布版的 R8 把 ARSCLib 自带的那份 `org.xmlpull.v1` 改名打包，`XmlPullParserFactory` 用的是改了名的副本。现在 AXML 编码直接用系统的 `android.util.Xml.newPullParser()`，并为 `org.xmlpull.v1.**`、`fun.fpa.**`（含泛型签名 `Signature` 属性，AXML 块按泛型父类反射创建）等加了 keep 规则。已在沙箱里用**发布版 dex 里的打包器代码**对真实 APK 跑通整个打包流程（见下文「测试」）。
+- **作用域页提示「写入作用域失败：请先启动 Daphne 服务」而服务明明在运行**：根因是 1.0.1 发布版里 R8 删掉了 `Shizuku.newProcess`（Daphne 通过反射调用它执行特权命令），于是**所有**从 App 进程发出的 shell 命令都失败——作用域写入、静默安装、冻结（Shizuku 模式）、充电节点等都受影响。已加 keep 规则并在构建映射里确认保留。另外：服务没运行时作用域会先保存，服务一启动就自动写入（不再报错）；有“所有文件访问”权限时也可直接写。
+
+### 新增
+- **增强 → 设备管理**（需要 Daphne 是设备所有者，直接用它分享给 Dhizuku 的那份权限；功能移植自 OwnDroid / InstallerX Revived，GPL-3.0）：
+  - 应用管理：隐藏、挂起、禁止卸载、禁止用户强停/清数据、禁止计量网络、运行时权限（默认/允许/拒绝）、清除数据、静默卸载、启用系统应用；支持拼音搜索、显示系统应用。
+  - 静默安装 APK / APKS / XAPK（设备所有者安装无需确认）。
+  - 用户限制：约 50 项（WLAN、蓝牙、USB、安装/卸载、恢复出厂、调试功能等），会断开 ADB 的项目有二次确认。
+  - 系统选项：禁用相机、禁止截屏、禁用状态栏、自动时间/时区、全局静音、USB 数据信号、充电常亮、USB 调试、位置、立即锁屏、重启。
+  - 锁屏与密码策略：锁屏功能禁用（相机/通知/指纹/人脸/Smart Lock/小部件）、最长自动锁定时间、锁屏信息、策略提示语。
+  - 网络：始终开启的 VPN（可锁定模式）、全局私人 DNS。
+  - 锁定默认应用：把默认安装器 / 桌面固定为指定应用（InstallerX Revived 的做法）。
+  - 权限委派：把「隐藏/挂起应用」「授予权限」「证书」等单项设备所有者能力交给其他应用。
+- **模块 → Xposed（FPA）对齐原版**：
+  - **Xposed 服务推送**：向现代模块（libxposed API 100+）推送 `IXposedService`，模块自己的设置页可显示“框架已激活”、读取/申请作用域、使用远程偏好和远程文件（移植自 FPA 的 ModuleXposedServiceSupport；数据与作用域页、补丁应用读到的是同一份）。打开模块页、服务启动、模块界面打开时自动推送。
+  - 打包成功后自动保存到 **`Download/FPA/FPA_Patch_<应用>_<版本>.apk`**（与 FPA 相同的位置和命名）。
+  - 作用域页新增「重启应用」（切换模块后立即生效）、「安装到其他用户」（分身/多用户，`pm install-existing`）、「Dexopt」。
+  - 首次打开某个应用的作用域时，若该应用已有 FPA 原版写的作用域文件，会自动导入。
+  - Daphne 是设备所有者时，没有 Shizuku 服务也能静默安装补丁包。
+
+### 测试
+- 沙箱里把发布版 `classes.dex`（R8 处理后的代码）转成 jar，在 JVM 上直接调用其中 FPA 打包器的「修改 Manifest」阶段（`AppPatchHandler.patchAXML` → AXML 解码 → DOM 修改 → AXML 编码），对两个真实 APK（Shizuku-Next 14.0.47、FPA 3.8）都成功；把结果放回 APK 后 `aapt2` 能正常解析，`appComponentFactory=fpa.AppEntry`、`<queries>` 含 `moe.shizuku.privileged.api`。整条打包流程（生成目标 APK、重签名）在 JVM 上被 dex 反向转换工具对 R8 优化代码的翻译错误挡住（与 Android 运行无关），未能在沙箱内跑完。测试脚本在 `scripts/fpa-e2e/`。
+- 顺带修复 FPA AXML 编码器把“看起来像数字”的字符串改成数字类型的问题（如 `versionName="5.10"` 变成 5.1、`<meta-data android:value="123456">` 用 `getString()` 读到 null）：解码时给这类字符串加显式字符串标记；两个测试 APK 的 Manifest 解码→编码后与原文件内容逐项一致。
+- 以上新功能均**未在真机上测试**。
+
 ## 1.0.1（versionCode 14101，`1.0.1-daphne`）
 
 > **从这一版起安装包已签名**（Daphne 自己的发布密钥，证书 SHA-256 见 README / Release 说明）。

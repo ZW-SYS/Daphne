@@ -103,7 +103,11 @@ private sealed interface Route {
 @Composable
 fun XposedHome(bottomPadding: Dp, active: Boolean) {
     val context = LocalContext.current
-    LaunchedEffect(Unit) { Fpa.init(context) }
+    LaunchedEffect(Unit) {
+        Fpa.init(context)
+        // Modules' own settings pages need the framework's binder; push it whenever 模块 opens.
+        withContext(Dispatchers.IO) { runCatching { XposedServicePush.pushAll(context) } }
+    }
     var route by remember { mutableStateOf<Route>(Route.Home) }
     BackHandler(enabled = route != Route.Home && !(route == Route.Progress && PatchJob.current?.finished?.value == false)) {
         route = Route.Home
@@ -383,6 +387,15 @@ private fun ProgressScreen(bottomPadding: Dp, onBack: () -> Unit) {
     fun toast(s: String) = Toast.makeText(context, s, Toast.LENGTH_LONG).show()
     fun apks() = listOfNotNull(job.output) + job.outputSplits
 
+    // Like FPA: a successful patch lands in Download/FPA/FPA_Patch_*.apk without another tap.
+    LaunchedEffect(finished, success) {
+        if (finished && success && savedPath == null) {
+            val out = job.output ?: return@LaunchedEffect
+            withContext(Dispatchers.IO) { runCatching { Fpa.copyToDownload(context, out, job.outputName()) } }
+                .onSuccess { savedPath = it }
+        }
+    }
+
     fun systemInstall() {
         // Without Daphne's service: Android's own installer through a PackageInstaller session.
         scope.launch {
@@ -502,7 +515,14 @@ private fun ScopeScreen(app: PatchedApp, bottomPadding: Dp, onBack: () -> Unit, 
     var entries by remember { mutableStateOf(Fpa.scope(context, app.packageName)) }
     var apiFor by remember { mutableStateOf<XposedModule?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var users by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
     LaunchedEffect(Unit) {
+        // Scopes an app got from FPA itself (or from before Daphne's prefs were cleared) come first.
+        val imported = withContext(Dispatchers.IO) { Fpa.importScopeIfUnknown(context, app.packageName) }
+        if (imported) {
+            entries = Fpa.scope(context, app.packageName)
+            Toast.makeText(context, R.string.daphne_fpa_imported, Toast.LENGTH_SHORT).show()
+        }
         modules = withContext(Dispatchers.IO) { Fpa.modules(context) }
         // Bring the file in line with what Daphne remembers (module APK paths may have moved).
         withContext(Dispatchers.IO) { Fpa.syncScopeFile(context, app.packageName) }
@@ -510,7 +530,12 @@ private fun ScopeScreen(app: PatchedApp, bottomPadding: Dp, onBack: () -> Unit, 
     fun set(m: XposedModule, e: ScopeEntry) {
         entries = entries + (m.packageName to e)
         scope.launch {
-            val err = withContext(Dispatchers.IO) { Fpa.setScope(context, app.packageName, m.packageName, e) }
+            val err = withContext(Dispatchers.IO) {
+                Fpa.setScope(context, app.packageName, m.packageName, e).also {
+                    // A modern module's own UI shows the new scope at once.
+                    if (m.modern) runCatching { XposedServicePush.push(context, m.packageName) }
+                }
+            }
             if (err != null) Toast.makeText(context, err, Toast.LENGTH_LONG).show()
         }
     }
@@ -534,6 +559,30 @@ private fun ScopeScreen(app: PatchedApp, bottomPadding: Dp, onBack: () -> Unit, 
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.fromParts("package", app.packageName, null)))
                     }) { Text(stringResource(R.string.daphne_fpa_uninstall)) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { Fpa.forceStop(app.packageName) }
+                            if (ok) {
+                                Toast.makeText(context, context.getString(R.string.daphne_fpa_restart_done, app.label), Toast.LENGTH_SHORT).show()
+                                context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { runCatching { context.startActivity(it) } }
+                            } else Toast.makeText(context, R.string.daphne_service_not_running, Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text(stringResource(R.string.daphne_fpa_restart_app)) }
+                    TextButton(onClick = {
+                        scope.launch {
+                            val me = android.os.Process.myUid() / 100000
+                            val list = withContext(Dispatchers.IO) { Fpa.users() }.filter { it.first != me }
+                            if (list.isEmpty()) Toast.makeText(context, R.string.daphne_fpa_users_none, Toast.LENGTH_SHORT).show() else users = list
+                        }
+                    }) { Text(stringResource(R.string.daphne_fpa_other_users)) }
+                    TextButton(onClick = {
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { Fpa.dexopt(app.packageName) }
+                            Toast.makeText(context, if (ok) R.string.daphne_fpa_dexopt_done else R.string.daphne_service_not_running, Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Text(stringResource(R.string.daphne_fpa_dexopt)) }
                 }
             }
             val list = modules
@@ -564,6 +613,26 @@ private fun ScopeScreen(app: PatchedApp, bottomPadding: Dp, onBack: () -> Unit, 
                 }
             }
         }
+    }
+    users?.let { list ->
+        AlertDialog(
+            onDismissRequest = { users = null },
+            title = { Text(stringResource(R.string.daphne_fpa_other_users)) },
+            text = {
+                Column {
+                    list.forEach { (id, name) ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            users = null
+                            scope.launch {
+                                val err = withContext(Dispatchers.IO) { Fpa.installForUser(app.packageName, id) }
+                                Toast.makeText(context, err ?: context.getString(R.string.daphne_fpa_user_installed, id), Toast.LENGTH_LONG).show()
+                            }
+                        }.padding(vertical = 8.dp)) { Text("$id · $name") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { users = null }) { Text(stringResource(android.R.string.cancel)) } }
+        )
     }
     apiFor?.let { m ->
         val cur = (entries[m.packageName]?.api ?: 0).let { if (it > 0) it else m.defaultApi }
@@ -669,7 +738,7 @@ private fun ExportScreen(bottomPadding: Dp, onBack: () -> Unit) {
                     val ai = context.packageManager.getApplicationInfo(pkg, 0)
                     val label = Fpa.appLabel(context, ai).replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
                     val ver = context.packageManager.getPackageInfo(pkg, 0).versionName.orEmpty()
-                    Fpa.copyToDownload(context, File(ai.sourceDir), "${label}_${ver}_Patch_installed.apk")
+                    Fpa.copyToDownload(context, File(ai.sourceDir), "FPA_Patch_${label}_${ver}_installed.apk")
                 }
             }
             r.onSuccess { Toast.makeText(context, context.getString(R.string.daphne_fpa_export_done, it), Toast.LENGTH_LONG).show(); onBack() }

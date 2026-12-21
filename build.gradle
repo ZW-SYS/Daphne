@@ -26,10 +26,10 @@ subprojects { subproject ->
     }
 }
 
-def gitCommitCount = 14101
+def gitCommitCount = 14102
 def baseVersionName = "14.0.47"
 def isBeta = project.hasProperty("beta")
 ext {
     versionCode = gitCommitCount
-    versionName = "1.0.1-daphne"
+    versionName = "1.0.2-daphne"
 }

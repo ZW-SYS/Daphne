@@ -1,15 +1,15 @@
-# Daphne 1.0.1
+# Daphne 1.0.2
 
 Daphne 是一个融合版 Shizuku：以 Shizuku-Next 为底座，同时兼容 **Shizuku API** 和 **Stellar API**，内置 **Dhizuku（设备所有者）服务端**、Hail 式**应用冻结**、以及充电/帧率等**硬件增强**工具。另外集成了 **FPA 免 Root Xposed**（模块页）。包名仍是 `moe.shizuku.privileged.api`，原有的 Shizuku 应用无需改动即可使用。
 
-> 版本：1.0.1-daphne　|　安装包：`Daphne-1.0.1.apk`（**已签名**，v1+v2+v3）　|　更新内容见 [CHANGELOG.md](CHANGELOG.md)
+> 版本：1.0.2-daphne　|　安装包：`Daphne-1.0.2.apk`（**已签名**，v1+v2+v3）　|　更新内容见 [CHANGELOG.md](CHANGELOG.md)
 >
 > 签名证书 SHA-256：`9D:98:FB:49:4B:83:1F:C3:C6:76:31:C5:C1:26:9A:F4:29:46:2B:B5:89:6D:71:1B:4F:FA:79:BF:4D:99:F4:95`（CN=Daphne, O=ZW-SYS）
 
 ## 安装前必读
 
 1. **先卸载其他 Shizuku 版本**（官方 Shizuku、Shizuku-Next、ShizukuPlus、Stellar 等）。Daphne 与它们包名相同、签名不同，不卸载无法覆盖安装。卸载后建议**重启一次手机**，把旧版残留的服务进程清掉。
-2. 从 1.0.1 起安装包**已签名**，直接安装即可。**装过 1.0.0 的请先卸载**：1.0.0 是未签名包、各自签名，和 1.0.1 的签名不同，不卸载无法覆盖。以后的版本都会用同一个密钥签名，可以直接覆盖升级。
+2. 从 1.0.1 起安装包**已签名**，直接安装即可。**装过 1.0.0 的请先卸载**：1.0.0 是未签名包、各自签名，和 1.0.1 的签名不同，不卸载无法覆盖。以后的版本都会用同一个密钥签名，可以直接覆盖升级（1.0.1 → 1.0.2 直接覆盖）。
 3. 支持 Android 7.0 及以上；arm64、armv7、x86、x86_64 均可。
 
 ## 如何启动
@@ -30,7 +30,7 @@ Daphne 是一个融合版 Shizuku：以 Shizuku-Next 为底座，同时兼容 **
 | 首页 | 启动 / 停止服务、状态 |
 | 授权 | Shizuku 应用与 **Stellar 应用**（带“Stellar”标签）统一管理；Stellar 的“跟随服务启动”开关；Dhizuku 授权 |
 | 冻结 | Hail 同款「工作模式」（Daphne/Root/Dhizuku/设备所有者/炼妖壶·Insular/系统应用 × 强行停止/停用/隐藏/暂停），冻结列表、一键冻结/解冻，状态即时刷新；搜索支持中文、包名、全拼、首字母（如 `wx` 找微信） |
-| 增强 | 旁路供电、充电上限、游戏自动满血、帧率悬浮窗、户外高亮、无线调试向导、服务医生、SU 兼容桥；「工具箱」= Shizuku-Next 的实验室功能 |
+| 增强 | 旁路供电、充电上限、游戏自动满血、帧率悬浮窗、户外高亮、无线调试向导、服务医生、SU 兼容桥；「设备管理」= 设备所有者工具（OwnDroid / InstallerX 同款）；「工具箱」= Shizuku-Next 的实验室功能 |
 | 模块 | ADB 模块；「Xposed（免 Root）」= FPA：Patch 应用、作用域里开关 Xposed 模块 |
 | 设置 | 开机自启、看门狗、主题等 |
 
@@ -42,6 +42,13 @@ Hail、OwnDroid、InstallerX 等 Dhizuku 应用需要一个“设备所有者”
 2. **设置设备所有者前，需要先删除手机上的所有账户**（小米账户、Google 账户、华为账号、应用分身/多用户等），否则系统会拒绝。
 3. 在「授权」页的 Dhizuku 卡片点「立即激活」（相当于执行 `dpm set-device-owner moe.shizuku.privileged.api/...`）。成功后可以重新登录账户。
 4. Dhizuku 应用第一次连接时会弹窗，点「允许」即可。不再需要时可点「移除设备所有者」。
+
+**Dhizuku 守护（1.0.2，默认开启）**：Daphne 是设备所有者时会常驻一条低优先级通知「Dhizuku 守护」，防止 Daphne 被划掉后台/冻结后，已授权的 Dhizuku 应用失去权限；同时把 Daphne 设为禁止强停、加入电池白名单（服务运行时）。可在 Dhizuku 卡片「详情」里关闭，或在系统通知设置里把该渠道折叠。
+
+## 设备管理（增强 → 设备管理）
+
+直接使用 Daphne 自己的设备所有者权限，不需要再装 OwnDroid：应用隐藏/挂起/禁止卸载/禁止强停/权限/清数据/静默卸载，静默安装 APK/APKS/XAPK，约 50 项用户限制，系统选项（相机、截屏、状态栏、自动时间、USB 数据、重启…），锁屏策略，始终开启的 VPN 与私人 DNS，锁定默认安装器/桌面，权限委派。功能移植自 OwnDroid 与 InstallerX Revived（GPL-3.0）。
+注意：「禁止调试功能」「关闭 USB 调试」会让通过 ADB 启动的 Daphne 服务立刻停止。
 
 ## Stellar 应用
 
@@ -59,11 +66,12 @@ Stellar 应用无需修改即可连接 Daphne。但在 **Android 11 及以上**�
 
 1. 「模块」页切到「Xposed」，点右下角 **+** →「选择已安装的应用」或「选择 Apk 文件」（支持 .apk / .apks / .xapk）。
 2. **Patch 配置**：选过签方案（none / seccomp / hook / mix(实验性)，一般用默认的 seccomp）、Hook 核心（LSPlant / Pine）、重打包签名（FPAAppSign 默认 / LSPatchSign / 自己导入的密钥）、可选「预置官方 APK」、可选「在主进程启用动态加载模式」，点「开始 Patch」。
-3. 完成后点「安装」（Daphne 服务在运行时静默安装；签名不同会提示先卸载原应用——**会清除该应用数据**）或「复制到 Download」（`Download/Daphne/…_Patch_*.apk`）。
-4. 在列表里点这个应用 →「<应用名>作用域」，打开需要的模块，必要时点「选择 API 版本」指定「使用 API」。重启该应用生效。
+3. 完成后自动保存到 `Download/FPA/FPA_Patch_<应用>_<版本>.apk`；点「安装」（Daphne 服务在运行时或 Daphne 是设备所有者时静默安装；签名不同会提示先卸载原应用——**会清除该应用数据**）。
+4. 在列表里点这个应用 →「<应用名>作用域」，打开需要的模块，必要时点「选择 API 版本」指定「使用 API」，再点「重启应用」生效。作用域页还有「安装到其他用户」（分身/多用户）和「Dexopt」。
+5. 新式模块（libxposed）自己的设置页会收到 Daphne 推送的 Xposed 服务，显示“已激活”，可以申请作用域、保存远程配置。
 
 说明：
-- 作用域由 Daphne 服务写到 `Android/media/<包名>/`，被 Patch 的应用自己就能读到，所以 **Daphne 不需要常驻后台**，也不需要“所有文件访问”权限（写作用域时需要 Daphne 服务在运行）。
+- 作用域由 Daphne 服务写到 `Android/media/<包名>/`，被 Patch 的应用自己就能读到，所以 **Daphne 不需要常驻后台**，也不需要“所有文件访问”权限。服务没运行时修改会先保存，服务启动后自动写入。原来用 FPA 设置过的作用域会被自动导入。
 - 被 Patch 的应用启动时会校验手机上装的是**这个签名的 Daphne**；如果卸载了 Daphne 或换成别的签名，被 Patch 的应用会无法启动。
 - FPAAppSign / LSPatchSign 的私钥是公开的，任何人都能用它签发“更新”；需要私有更新身份时在「签名管理」导入自己的 jks / p12 / bks。
 - 对已经被 FPA / LSPatch / NPatch / OPatch 打过的包，会先取出里面的原始 APK 再重新 Patch。
@@ -75,9 +83,9 @@ Stellar 应用无需修改即可连接 Daphne。但在 **Android 11 及以上**�
 ## 已知限制
 
 - 尚未移植：ShizukuPlus 的 Plus API、Hail 的“锁屏自动冻结”、Android 17 QPR 的 MANAGE_DEBUGGING 兜底。
-- 免 Root Xposed：模块自己的设置界面连接框架用的 libxposed「XposedService」推送尚未移植，带设置界面的新式模块可能显示“框架未激活”，但模块在被 Patch 的应用里照常生效；FPA 的「多用户/分身安装」「日志查看」「注入 MT 文件提供器」等附加功能未移植。
-- 1.0.1 新增与修复的部分（工作模式、Dhizuku 修复、FPA 模块页）在构建环境里没有真机测试，如遇问题请到 Issues 反馈。
+- 免 Root Xposed：FPA 的「日志查看」「注入 MT 文件提供器」「stubloader 并入原 dex」「自定义版本号」未移植；模块仓库不接入。
+- 1.0.1 / 1.0.2 新增与修复的部分（工作模式、Dhizuku 守护、设备管理、FPA 模块页与 Xposed 服务推送）在构建环境里没有真机测试，如遇问题请到 Issues 反馈。
 
 ## 致谢
 
-RikkaApps/Shizuku、Shizuku-Next、FPA（HiCore / QTool）、LSPlant、Pine、Stellar / Stellar-API、Dhizuku / Dhizuku-API、ShizukuPlus、ShizukuX、Hail、HSSkyBoy、Cinnazuku、GentleClash、wess09、asrtroh 等项目。详见 `NOTICE`。
+RikkaApps/Shizuku、Shizuku-Next、FPA（HiCore / QTool）、LSPlant、Pine、Stellar / Stellar-API、Dhizuku / Dhizuku-API、OwnDroid、InstallerX Revived、ShizukuPlus、ShizukuX、Hail、HSSkyBoy、Cinnazuku、GentleClash、wess09、asrtroh 等项目。详见 `NOTICE`。

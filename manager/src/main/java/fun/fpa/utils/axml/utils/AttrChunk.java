@@ -42,7 +42,7 @@ public class AttrChunk extends Chunk<Chunk.EmptyHeader> {
         w.write(startTagChunk.stringIndex(null, TextUtils.isEmpty(namespace) ? null : namespace));
         w.write(startTagChunk.stringIndex(namespace,name));
         if (value.type == 0x03)
-            w.write(startTagChunk.stringIndex(null,rawValue));
+            w.write(startTagChunk.stringIndex(null, value.stringValue() != null ? value.stringValue() : rawValue)); // Daphne: without the "!!" marker
         else
             w.write(-1);
         value.write(w);

@@ -108,6 +108,14 @@ class ShizukuApplication : Application() {
         // unlock and boot paths that bring the hiding watch back bring it back too.
         RingerLockService.startIfEnabled(context, "process start")
 
+        // Daphne 1.0.2: Dhizuku keep-alive (device owner only) and the FPA side (pending scope
+        // writes, IXposedService for module apps) whenever Daphne's own service comes up.
+        runCatching { moe.shizuku.manager.daphne.dhizuku.DhizukuKeepAlive.ensure(context, "process start") }
+        if (context.isUserUnlockedCompat()) runCatching { moe.shizuku.manager.daphne.fpa.Fpa.init(context) }
+        Shizuku.addBinderReceivedListenerSticky {
+            runCatching { moe.shizuku.manager.daphne.dhizuku.DhizukuKeepAlive.onServiceAvailable(context) }
+        }
+
         // This widget reads Binder availability even when the manager UI was never opened.
         val refreshAutostartWidget = {
             runCatching { LabSwitch.notifyChanged(context, LabSwitch.AUTOSTART) }
