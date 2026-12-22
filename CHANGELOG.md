@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.0.3（2026-12-22）
+
+- 修复 FPA「生成目标 APK」失败（Failed to generate v1 signature / Failed to encode signature block）：签名库 apksig 的 ASN.1 编码靠反射读注解，发布版混淆把它改坏了；现在整包保留 apksig、BouncyCastle、ARSCLib。
+
 ## 1.0.2（versionCode 14102，`1.0.2-daphne`）
 
 > 与 1.0.1 同一把发布密钥签名，可直接覆盖升级。

@@ -150,3 +150,14 @@
 # (5) Device-admin receiver and keep-alive service are referenced from the manifest only.
 -keep class moe.shizuku.manager.daphne.dhizuku.** { *; }
 -keep class moe.shizuku.manager.daphne.owner.** { *; }
+
+# Daphne 1.0.3 – apksig's ASN.1 encoder (V1 signature block, PKCS#7) walks @Asn1Class/@Asn1Field
+# annotated fields by reflection and instantiates classes by no-arg constructors. 1.0.2 shrank and
+# renamed them, so FPA's "生成目标 APK" failed with "Failed to encode signature block".
+# Keep the signing/ASN.1/resource libraries whole.
+-keep class com.android.apksig.** { *; }
+-keep @interface com.android.apksig.internal.asn1.** { *; }
+-keep class org.bouncycastle.** { *; }
+-keep class com.reandroid.** { *; }
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
+-dontwarn org.bouncycastle.**
