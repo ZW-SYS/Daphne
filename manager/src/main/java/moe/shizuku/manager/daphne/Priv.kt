@@ -3,6 +3,7 @@ package moe.shizuku.manager.daphne
 import android.util.Log
 import moe.shizuku.manager.utils.newShellProcess
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuRemoteProcess
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,7 +25,12 @@ object Priv {
             val reader = Thread {
                 runCatching { out.append(p.inputStream.bufferedReader().readText()) }
             }.apply { isDaemon = true; start() }
-            val done = p.waitFor(timeoutSec, TimeUnit.SECONDS)
+            // Not Process#waitFor(long, TimeUnit): its default implementation polls exitValue() and
+            // only expects IllegalThreadStateException, but a running remote process answers with
+            // IllegalArgumentException("process hasn't exited") over the binder. That made every
+            // command fail at once in 1.0.2/1.0.3 ("Daphne 服务未运行" while the service ran).
+            val done = if (p is ShizukuRemoteProcess) p.waitForTimeout(timeoutSec, TimeUnit.SECONDS)
+            else p.waitFor(timeoutSec, TimeUnit.SECONDS)
             if (!done) runCatching { p.destroy() }
             reader.join(2000)
             (if (done) p.exitValue() else -1) to out.toString().trim()

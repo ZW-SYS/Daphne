@@ -109,15 +109,24 @@ fun XposedHome(bottomPadding: Dp, active: Boolean) {
         withContext(Dispatchers.IO) { runCatching { XposedServicePush.pushAll(context) } }
     }
     var route by remember { mutableStateOf<Route>(Route.Home) }
-    BackHandler(enabled = route != Route.Home && !(route == Route.Progress && PatchJob.current?.finished?.value == false)) {
+    // Leaving a finished patch: its APK is in Download/FPA already, so drop the cache copies.
+    fun leaveProgress() {
+        val job = PatchJob.current
+        if (job != null && job.finished.value) {
+            PatchJob.current = null
+            Thread({ runCatching { moe.shizuku.manager.daphne.CacheJanitor.clean(context.applicationContext) } }, "DaphneCache").start()
+        }
         route = Route.Home
+    }
+    BackHandler(enabled = route != Route.Home && !(route == Route.Progress && PatchJob.current?.finished?.value == false)) {
+        if (route == Route.Progress) leaveProgress() else route = Route.Home
     }
     when (val r = route) {
         Route.Home -> PatchedList(bottomPadding, active, onPick = { route = it })
         Route.PickApp -> AppPicker(bottomPadding, onBack = { route = Route.Home }, onSource = { route = Route.Config(it) })
         Route.Keys -> KeysScreen(bottomPadding, onBack = { route = Route.Home })
         is Route.Config -> ConfigScreen(r.source, bottomPadding, onBack = { route = Route.Home }, onStarted = { route = Route.Progress })
-        Route.Progress -> ProgressScreen(bottomPadding, onBack = { route = Route.Home })
+        Route.Progress -> ProgressScreen(bottomPadding, onBack = { leaveProgress() })
         is Route.Scope -> ScopeScreen(r.app, bottomPadding, onBack = { route = Route.Home }, onRepatch = { route = Route.Config(it) })
         Route.Export -> ExportScreen(bottomPadding, onBack = { route = Route.Home })
     }

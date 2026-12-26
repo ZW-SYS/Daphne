@@ -184,13 +184,92 @@ object DeviceOwner {
         dpm.isDeviceOwnerApp(context.packageName) || dpm.isProfileOwnerApp(context.packageName)
     }.getOrDefault(false)
 
-    /** `dpm set-device-owner` through Daphne's own privileged service. Returns (ok, output). */
+    /**
+     * Becomes device owner the way Dhizuku's "激活（通过 Shizuku）" does (iamr0s/Dhizuku, GPL-3.0):
+     * user_setup_complete is set to 0 for a moment, so DevicePolicyManagerService skips its
+     * "no accounts / no other users" checks for the shell caller, then setActiveAdmin +
+     * setDeviceOwner go straight to the device_policy binder through Daphne's service (shell uid),
+     * and user_setup_complete is put back. Falls back to `dpm set-device-owner`. Returns (ok, output).
+     */
     fun activate(context: Context): Pair<Boolean, String> {
-        val flat = component(context).flattenToShortString()
-        val r = Priv.exec("dpm set-device-owner $flat")
+        if (!Priv.available()) return false to context.getString(R.string.daphne_service_not_running)
+        val who = component(context)
+        val log = StringBuilder()
+        val userId = android.os.Process.myUid() / 100000
+        val bypassed = runCatching { bypassUserSetupComplete(context, userId) }.getOrDefault(false)
+        try {
+            runCatching {
+                withShellDpm(context) { dpm ->
+                    val c = DevicePolicyManager::class.java
+                    c.getDeclaredMethod("setActiveAdmin", ComponentName::class.java,
+                        Boolean::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+                        .apply { isAccessible = true }.invoke(dpm, who, true, userId)
+                    val ok = when {
+                        Build.VERSION.SDK_INT >= 34 -> c.getDeclaredMethod("setDeviceOwner", ComponentName::class.java, Int::class.javaPrimitiveType)
+                            .apply { isAccessible = true }.invoke(dpm, who, userId)
+                        else -> c.getDeclaredMethod("setDeviceOwner", ComponentName::class.java, String::class.java, Int::class.javaPrimitiveType)
+                            .apply { isAccessible = true }.invoke(dpm, who, null, userId)
+                    } as? Boolean ?: false
+                    log.append("setDeviceOwner: ").append(ok)
+                }
+            }.onFailure {
+                val t = (it as? java.lang.reflect.InvocationTargetException)?.targetException ?: it
+                log.append(t.javaClass.simpleName).append(": ").append(t.message)
+            }
+        } finally {
+            if (bypassed) runCatching { restoreUserSetupComplete(context, userId) }
+        }
+        if (!isOwner(context)) {
+            val r = Priv.exec("dpm set-device-owner ${who.flattenToShortString()}")
+            if (r != null) log.append("\n").append(r.second)
+        }
         val ok = isOwner(context)
         if (ok) DhizukuKeepAlive.ensure(context, "activated")
-        return ok to (r?.second ?: context.getString(R.string.daphne_service_not_running))
+        return ok to log.toString().trim()
+    }
+
+    private fun bypassUserSetupComplete(ctx: Context, userId: Int): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return false
+        if (Priv.out("settings --user $userId get secure user_setup_complete")?.trim() != "1") return false
+        if (!Priv.ok("settings --user $userId put secure user_setup_complete 0")) return false
+        refreshUserSetupComplete(ctx, userId)
+        Thread.sleep(300)
+        return true
+    }
+
+    private fun restoreUserSetupComplete(ctx: Context, userId: Int) {
+        Priv.exec("settings --user $userId put secure user_setup_complete 1")
+        refreshUserSetupComplete(ctx, userId)
+    }
+
+    private fun refreshUserSetupComplete(ctx: Context, userId: Int) = runCatching {
+        withShellDpm(ctx) { dpm ->
+            val c = DevicePolicyManager::class.java
+            runCatching {
+                c.getDeclaredMethod("forceUpdateUserSetupComplete", Int::class.javaPrimitiveType)
+                    .apply { isAccessible = true }.invoke(dpm, userId)
+            }.onFailure {
+                c.getDeclaredMethod("forceUpdateUserSetupComplete").apply { isAccessible = true }.invoke(dpm)
+            }
+        }
+    }
+
+    /** Runs [action] on this app's DevicePolicyManager with its binder swapped for Daphne's shell one. */
+    private fun withShellDpm(ctx: Context, action: (DevicePolicyManager) -> Unit) {
+        val dpm = ctx.getSystemService(DevicePolicyManager::class.java)
+        val field = DevicePolicyManager::class.java.getDeclaredField("mService").apply { isAccessible = true }
+        val original = field.get(dpm) as android.os.IInterface
+        val wrapped = rikka.shizuku.ShizukuBinderWrapper(original.asBinder())
+        val proxy = Class.forName("android.app.admin.IDevicePolicyManager\$Stub")
+            .getMethod("asInterface", android.os.IBinder::class.java).invoke(null, wrapped)
+        synchronized(this) {
+            try {
+                field.set(dpm, proxy)
+                action(dpm)
+            } finally {
+                runCatching { field.set(dpm, original) }
+            }
+        }
     }
 
     @Suppress("DEPRECATION")

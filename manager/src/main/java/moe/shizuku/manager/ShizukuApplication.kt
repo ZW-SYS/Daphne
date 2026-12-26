@@ -163,6 +163,8 @@ class ShizukuApplication : Application() {
         appContext = applicationContext
         recordCrashes()
         init(this)
+        // A new process has no patch job: whatever FPA left in the cache is stale.
+        Thread({ runCatching { moe.shizuku.manager.daphne.CacheJanitor.clean(this) } }, "DaphneCache").start()
     }
 
 }

@@ -1,5 +1,11 @@
 # 更新日志
 
+## 1.0.4（2026-12-26）
+
+- 修复：服务明明在运行，却到处提示「Daphne 服务未运行，请先在首页启动服务」（Dhizuku 立即激活、保活策略、充电/帧率、FPA 作用域等全部受影响）。原因是等待特权命令结束时用了 `Process.waitFor(超时)`，远程进程在运行中会抛出另一种异常，导致每条命令都立刻失败；改用 Shizuku 的 `waitForTimeout`。
+- Dhizuku「立即激活」改用 Dhizuku 同款方式：临时把 user_setup_complete 设为 0，直接调用 setActiveAdmin / setDeviceOwner，再恢复。一般不需要先退出账户。失败时退回 `dpm set-device-owner`，并显示原因。
+- 修复缓存越用越大（几天能到 800 MB+）：FPA 每次打包都把目标 App 的 APK、分包、签名分包、补丁产物留在缓存里。现在离开进度页、选择新的 App、以及每次启动 Daphne 时自动清理（成品已在 Download/FPA）。
+
 ## 1.0.3（2026-12-22）
 
 - 修复 FPA「生成目标 APK」失败（Failed to generate v1 signature / Failed to encode signature block）：签名库 apksig 的 ASN.1 编码靠反射读注解，发布版混淆把它改坏了；现在整包保留 apksig、BouncyCastle、ARSCLib。

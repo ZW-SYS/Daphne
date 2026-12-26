@@ -103,8 +103,16 @@ class PatchJob(private val ctx: Context, val source: PatchSource, val options: P
 
         private fun cacheDir(ctx: Context) = File(ctx.cacheDir, "fpa-src").apply { mkdirs() }
 
+        /** A new source replaces the last one; nothing earlier is still needed unless a job runs. */
+        private fun clearOld(ctx: Context) {
+            if (current?.finished?.value == false) return
+            current = null
+            moe.shizuku.manager.daphne.CacheJanitor.clean(ctx)
+        }
+
         /** Copies an installed app's base + split APKs into Daphne's cache. */
         fun fromInstalled(ctx: Context, pkg: String): PatchSource {
+            clearOld(ctx)
             val pm = ctx.packageManager
             val pi = pm.getPackageInfo(pkg, 0)
             val ai = pi.applicationInfo!!
@@ -116,6 +124,7 @@ class PatchJob(private val ctx: Context, val source: PatchSource, val options: P
 
         /** Copies an .apk (or .apks / .xapk: a zip of base.apk + splits) picked from storage. */
         fun fromUri(ctx: Context, uri: Uri): PatchSource {
+            clearOld(ctx)
             val dir = File(cacheDir(ctx), "picked").apply { deleteRecursively(); mkdirs() }
             val raw = File(dir, "picked.bin")
             ctx.contentResolver.openInputStream(uri)!!.use { input -> raw.outputStream().use { input.copyTo(it) } }
