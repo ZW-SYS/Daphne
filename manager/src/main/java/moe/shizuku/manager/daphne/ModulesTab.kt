@@ -46,17 +46,17 @@ fun ModulesTab(bottomPadding: Dp, active: Boolean, onFullscreenChange: (Boolean)
     var page by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            val labels = listOf(R.string.daphne_modules_adb, R.string.daphne_modules_xposed)
+            val labels = listOf(R.string.daphne_modules_adb, R.string.daphne_modules_xposed, R.string.daphne_modules_magisk)
             labels.forEachIndexed { i, l ->
                 SegmentedButton(selected = page == i, onClick = { page = i },
                     shape = SegmentedButtonDefaults.itemShape(i, labels.size)) { Text(stringResource(l)) }
             }
         }
         AnimatedContent(page, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "modulesPage") { p ->
-            if (p == 0) {
-                ModulesScreen(bottomPadding = bottomPadding, active = active, onFullscreenChange = onFullscreenChange)
-            } else {
-                moe.shizuku.manager.daphne.fpa.XposedHome(bottomPadding = bottomPadding, active = active)
+            when (p) {
+                0 -> ModulesScreen(bottomPadding = bottomPadding, active = active, onFullscreenChange = onFullscreenChange)
+                1 -> moe.shizuku.manager.daphne.fpa.XposedHome(bottomPadding = bottomPadding, active = active)
+                else -> moe.shizuku.manager.daphne.root.LiveMagiskPage(bottomPadding)
             }
         }
     }

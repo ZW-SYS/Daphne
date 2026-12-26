@@ -53,6 +53,14 @@ public abstract class Service<
             @Override
             public void enforceCallingPermission(String func) {
                 Service.this.enforceCallingPermission(func);
+                if ("createHost".equals(func)) {
+                    Service.this.enforceShellAllowed(Binder.getCallingUid(), null, "rish");
+                }
+            }
+
+            @Override
+            public String[] transformArgs(String[] args) {
+                return Service.this.onShellCommand(Binder.getCallingUid(), "rish", args, true);
             }
         };
     }
@@ -102,6 +110,39 @@ public abstract class Service<
         return false;
     }
 
+    // ---- Daphne 1.0.4 hooks (per-app API scopes from Shizuku-Next, per-UID policy idea from Sui) ----
+
+    /** Throws when a per-app API scope blocks this binder call. */
+    protected boolean isBinderCallBlocked(int uid, @Nullable String descriptor, int code) {
+        return false;
+    }
+
+    /** Throws when the caller may not start shell processes (scope off or UID policy). */
+    protected void enforceShellAllowed(int uid, @Nullable String callingPkg, String route) {
+    }
+
+    /** Throws when a single API scope is off for the caller. */
+    protected void enforceApiScope(int uid, String scope, String func) {
+    }
+
+    /** Throws when the per-UID policy denies or hides the service from this caller. */
+    protected void enforceUidPolicy(int uid, String func) {
+    }
+
+    /** True when the per-UID policy answers every permission request with "denied". */
+    protected boolean isUidPolicyDenied(int uid) {
+        return false;
+    }
+
+    /**
+     * Called for every process a client starts (newProcess, rish). Returns the command to run:
+     * the server may record it in the audit log and wrap it (run as shell under a root server).
+     * {@code shArgs} means {@code cmd} are arguments to /system/bin/sh rather than an argv.
+     */
+    protected String[] onShellCommand(int uid, String route, String[] cmd, boolean shArgs) {
+        return cmd;
+    }
+
     public final void enforceCallingPermission(String func) {
         int callingUid = Binder.getCallingUid();
         int callingPid = Binder.getCallingPid();
@@ -109,6 +150,8 @@ public abstract class Service<
         if (callingUid == OsUtils.getUid()) {
             return;
         }
+
+        enforceUidPolicy(callingUid, func);
 
         ClientRecord clientRecord = clientManager.findClient(callingUid, callingPid);
 
@@ -150,7 +193,11 @@ public abstract class Service<
             targetFlags = flags;
         }
 
-        LOGGER.d("transact: uid=%d, descriptor=%s, code=%d", Binder.getCallingUid(), targetBinder.getInterfaceDescriptor(), targetCode);
+        String targetDescriptor = targetBinder.getInterfaceDescriptor();
+        LOGGER.d("transact: uid=%d, descriptor=%s, code=%d", Binder.getCallingUid(), targetDescriptor, targetCode);
+        if (callingUid != OsUtils.getUid() && isBinderCallBlocked(callingUid, targetDescriptor, targetCode)) {
+            throw new SecurityException("Permission denied: binder call blocked");
+        }
         Parcel newData = Parcel.obtain();
         try {
             newData.appendFrom(data, data.dataPosition(), data.dataAvail());
@@ -210,6 +257,7 @@ public abstract class Service<
     @Override
     public final void setSystemProperty(String name, String value) {
         enforceCallingPermission("setSystemProperty");
+        enforceApiScope(Binder.getCallingUid(), "system_settings", "setSystemProperty");
 
         try {
             SystemProperties.set(name, value);
@@ -231,6 +279,9 @@ public abstract class Service<
 
         int callingUid = Binder.getCallingUid();
         int callingPid = Binder.getCallingPid();
+        if (callingUid != OsUtils.getUid()) {
+            enforceShellAllowed(callingUid, null, "addUserService");
+        }
         int callingApiVersion;
 
         ClientRecord clientRecord = clientManager.findClient(callingUid, callingPid);
@@ -277,7 +328,7 @@ public abstract class Service<
         }
 
         ConfigPackageEntry entry = configManager.find(callingUid);
-        if (entry != null && entry.isDenied()) {
+        if ((entry != null && entry.isDenied()) || isUidPolicyDenied(callingUid)) {
             clientRecord.dispatchRequestPermissionResult(requestCode, false);
             return;
         }
@@ -308,6 +359,12 @@ public abstract class Service<
         enforceCallingPermission("newProcess");
 
         LOGGER.d("newProcess: uid=%d, cmd=%s, env=%s, dir=%s", Binder.getCallingUid(), Arrays.toString(cmd), Arrays.toString(env), dir);
+
+        int newProcessUid = Binder.getCallingUid();
+        if (newProcessUid != OsUtils.getUid()) {
+            enforceShellAllowed(newProcessUid, null, "newProcess");
+            cmd = onShellCommand(newProcessUid, "newProcess", cmd, false);
+        }
 
         java.lang.Process process;
         try {

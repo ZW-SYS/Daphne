@@ -48,6 +48,7 @@ public abstract class RishService {
             env = null;
         }
 
+        args = transformArgs(args);
         RishHost host = new RishHost(args, env, dir, tty, stdin, stdout, stderr);
         host.start();
         Log.d(TAG, "Forked " + host.getPid());
@@ -80,6 +81,11 @@ public abstract class RishService {
     }
 
     public abstract void enforceCallingPermission(String func);
+
+    /** Daphne: lets the server audit / wrap the shell arguments (always sh arguments). */
+    public String[] transformArgs(String[] args) {
+        return args;
+    }
 
     public boolean onTransact(int code, @NonNull Parcel data, @Nullable Parcel reply, int flags) {
         if (code == RishConfig.getTransactionCode(RishConfig.TRANSACTION_createHost)) {

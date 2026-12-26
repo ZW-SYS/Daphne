@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PhonelinkSetup
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
@@ -89,7 +90,7 @@ import moe.shizuku.manager.daphne.fpa.PatchJob
 import moe.shizuku.manager.ui.component.AppIcon
 import moe.shizuku.manager.ui.component.SegmentedCard
 
-private enum class OwnerRoute { HOME, APPS, RESTRICTIONS, SYSTEM, LOCKSCREEN, NETWORK, DEFAULTS, DELEGATION }
+private enum class OwnerRoute { HOME, APPS, BATCH, RESTRICTIONS, SYSTEM, LOCKSCREEN, NETWORK, DEFAULTS, DELEGATION }
 
 /** 增强 → 设备管理. */
 @Composable
@@ -104,6 +105,7 @@ fun OwnerPage(bottomPadding: Dp) {
     when (route) {
         OwnerRoute.HOME -> OwnerHome(owner, bottomPadding) { route = it }
         OwnerRoute.APPS -> AppsScreen(owner, bottomPadding, back)
+        OwnerRoute.BATCH -> BatchSuspendScreen(owner, bottomPadding, back)
         OwnerRoute.RESTRICTIONS -> RestrictionsScreen(owner, bottomPadding, back)
         OwnerRoute.SYSTEM -> SystemScreen(owner, bottomPadding, back)
         OwnerRoute.LOCKSCREEN -> LockScreen(owner, bottomPadding, back)
@@ -224,6 +226,8 @@ private fun OwnerHome(owner: Owner, bottomPadding: Dp, open: (OwnerRoute) -> Uni
                 )
             }
         }
+        item { Entry(Icons.Outlined.PauseCircle, ctx.zh("批量挂起应用", "Batch suspend apps"), ctx.zh("多选后一次挂起 / 取消挂起；系统界面、设置等关键应用自动排除（Shizuku-Next Dhizuku Labs）", "Suspend or unsuspend many apps at once; boot-critical apps are excluded (Shizuku-Next Dhizuku Labs)")) { open(OwnerRoute.BATCH) } }
+        item { QuickPolicies(owner) }
         item { Entry(Icons.Outlined.Block, ctx.zh("用户限制", "User restrictions"), ctx.zh("禁止安装/卸载、WLAN、蓝牙、USB、恢复出厂等", "Install/uninstall, Wi-Fi, Bluetooth, USB, factory reset…")) { open(OwnerRoute.RESTRICTIONS) } }
         item { Entry(Icons.Outlined.Settings, ctx.zh("系统选项", "System options"), ctx.zh("相机、截屏、状态栏、自动时间、USB 数据、常亮、锁屏、重启", "Camera, screenshots, status bar, auto time, USB data, stay awake, lock, reboot")) { open(OwnerRoute.SYSTEM) } }
         item { Entry(Icons.Outlined.Lock, ctx.zh("锁屏与密码策略", "Lock screen & password"), ctx.zh("锁屏功能禁用、自动锁定时间、锁屏信息、支持消息", "Keyguard features, max time to lock, lock-screen info, support message")) { open(OwnerRoute.LOCKSCREEN) } }
@@ -622,3 +626,96 @@ private fun DelegationScreen(owner: Owner, bottomPadding: Dp, onBack: () -> Unit
 
 @Suppress("unused")
 private val unusedIcon = Icons.Outlined.PhonelinkSetup
+
+
+// ------------------------------------------------------------------- Daphne 1.0.4: Dhizuku Labs items
+
+/** Screen capture and USB file transfer at a glance (Shizuku-Next DhizukuAdminControls). */
+@Composable
+private fun QuickPolicies(owner: Owner) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var capture by remember { mutableStateOf(runCatching { owner.dpm.getScreenCaptureDisabled(owner.admin) }.getOrDefault(false)) }
+    var usb by remember { mutableStateOf("no_usb_file_transfer" in owner.restrictions()) }
+    SegmentedCard {
+        Column {
+            Toggle(ctx.zh("禁止截屏 / 录屏", "Block screen capture"), ctx.zh("所有应用都无法截屏（需设备所有者）", "No app can take screenshots (device owner)"), capture, enabled = owner.isDeviceOwner) { on ->
+                scope.launch {
+                    val err = withContext(Dispatchers.IO) { owner.setScreenCapture(on) }
+                    toast(ctx, err); if (err == null) capture = on
+                }
+            }
+            Toggle(ctx.zh("禁止 USB 文件传输", "Block USB file transfer"), ctx.zh("连接电脑时不能用 MTP 传文件", "MTP file transfer is refused over USB"), usb, enabled = owner.isDeviceOwner) { on ->
+                scope.launch {
+                    val err = withContext(Dispatchers.IO) { owner.setRestriction("no_usb_file_transfer", on) }
+                    toast(ctx, err); if (err == null) usb = on
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchSuspendScreen(owner: Owner, bottomPadding: Dp, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var system by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var apps by remember { mutableStateOf<List<AppState>?>(null) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    var busy by remember { mutableStateOf(false) }
+    var reload by remember { mutableIntStateOf(0) }
+    val pm = ctx.packageManager
+    LaunchedEffect(system, reload) {
+        apps = withContext(Dispatchers.IO) {
+            owner.apps(system).filterNot { a ->
+                moe.shizuku.manager.manage.BootCriticalPackages.isBootCritical(a.pkg, runCatching { pm.getApplicationInfo(a.pkg, 0) }.getOrNull())
+            }
+        }
+    }
+    fun run(suspend: Boolean) {
+        busy = true
+        scope.launch {
+            val (failed, err) = withContext(Dispatchers.IO) { owner.setSuspendedBatch(picked, suspend) }
+            busy = false
+            toast(ctx, err ?: failed.takeIf { it.isNotEmpty() }?.let { ctx.zh("以下应用未能处理：", "Refused: ") + it.joinToString() },
+                ctx.zh("已处理 ${picked.size} 个应用", "Done: ${picked.size} apps"))
+            picked = emptySet(); reload++
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        Bar(ctx.zh("批量挂起应用", "Batch suspend apps"), onBack)
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true,
+            placeholder = { Text(ctx.zh("搜索（支持拼音 / 首字母）", "Search")) })
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = system, onClick = { system = !system }, label = { Text(ctx.zh("显示系统应用", "Show system apps")) })
+            Spacer(Modifier.weight(1f))
+            FilledTonalButton(enabled = !busy && picked.isNotEmpty(), onClick = { run(true) }) { Text(ctx.zh("挂起", "Suspend")) }
+            OutlinedButton(enabled = !busy && picked.isNotEmpty(), onClick = { run(false) }) { Text(ctx.zh("取消挂起", "Unsuspend")) }
+        }
+        Text(ctx.zh("已选 ${picked.size} 个 · 系统界面、设置、电话、权限控制器等关键应用不会出现在列表里", "${picked.size} selected · boot-critical apps are not listed"),
+            Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val list = apps?.filter { query.isBlank() || PinyinMatcher.matches(it.label, query, it.pkg) }
+        if (list == null) Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomPadding + 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(list, key = { it.pkg }) { a ->
+                val on = a.pkg in picked
+                SegmentedCard {
+                    ListItem(
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { picked = if (on) picked - a.pkg else picked + a.pkg },
+                        leadingContent = { AppIcon(a.pkg) },
+                        headlineContent = { Text(a.label, maxLines = 1) },
+                        supportingContent = {
+                            Column {
+                                Text(a.pkg, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                if (a.suspended) Row(Modifier.padding(top = 4.dp)) { TagChip(ctx.zh("已挂起", "Suspended")) }
+                            }
+                        },
+                        trailingContent = { Checkbox(checked = on, onCheckedChange = null) }
+                    )
+                }
+            }
+        }
+    }
+}

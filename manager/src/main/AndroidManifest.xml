@@ -1007,6 +1007,41 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- Daphne 1.0.4: Shizuku-Next private DNS profiles / network mode (post v14.0.47) -->
+        <activity
+            android:name=".ui.screen.PrivateDnsPickerActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.App.DialogHost">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".service.PrivateDnsTileService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/tab_private_dns"
+            android:icon="@drawable/ic_tile_private_dns"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".service.NetworkModeTileService"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/tab_network_mode"
+            android:icon="@drawable/ic_tile_network_mode"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

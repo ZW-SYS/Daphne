@@ -15,6 +15,10 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 import java.lang.annotation.Retention;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import moe.shizuku.manager.service.WatchdogService;
 import moe.shizuku.manager.receiver.BootCompleteReceiver;
 import moe.shizuku.manager.receiver.WatchdogAlarmReceiver;
@@ -28,6 +32,17 @@ public class ShizukuSettings {
 
     public static final String NAME = "settings";
     public static class Keys {
+        /** The modes the network mode tile steps through, as comma-separated enum names. */
+        public static final String KEY_NETWORK_MODE_CYCLE = "network_mode_cycle";
+
+        /** The SIM the network mode tile targets: 0 auto, 1 SIM 1, 2 SIM 2, 3 both. */
+        public static final String KEY_NETWORK_MODE_TARGET_SIM = "network_mode_target_sim";
+        /** Serialized per-app disabled API scopes: pkg:scope|scope;... */
+        public static final String KEY_PER_APP_DISABLED_SCOPES = "per_app_disabled_scopes";
+
+        /** Packages that keep shell commands while a tool API scope is off. */
+        public static final String KEY_SHELL_ALLOWED_PACKAGES = "shell_allowed_packages";
+
         public static final String KEY_START_ON_BOOT = "start_on_boot";
         public static final String KEY_ADB_WITHOUT_DEVELOPER_OPTIONS = "adb_without_developer_options";
         public static final String KEY_ADB_WITHOUT_DEVELOPER_OPTIONS_AFTER_START = "adb_without_developer_options_after_start";
@@ -823,5 +838,103 @@ public class ShizukuSettings {
 
     public static int getUpdateMode() {
         return getPreferences().getInt(Keys.KEY_UPDATE_MODE, UpdateMode.STABLE);
+    }
+
+    @NonNull
+    public static String getPerAppDisabledScopesSerialized() {
+        SharedPreferences p = getPreferences();
+        if (p == null) return "";
+        String value = p.getString(Keys.KEY_PER_APP_DISABLED_SCOPES, "");
+        return value != null ? value : "";
+    }
+
+    @NonNull
+    public static Set<String> getAppDisabledScopes(@Nullable String packageName) {
+        Set<String> result = new LinkedHashSet<>();
+        if (packageName == null || packageName.isEmpty()) return result;
+        String serialized = getPerAppDisabledScopesSerialized();
+        if (serialized.isEmpty()) return result;
+        String prefix = packageName + ":";
+        for (String entry : serialized.split(";")) {
+            String trimmed = entry.trim();
+            if (!trimmed.startsWith(prefix)) continue;
+            for (String scope : trimmed.substring(prefix.length()).split("\\|")) {
+                String name = scope.trim();
+                if (!name.isEmpty()) result.add(name);
+            }
+        }
+        return result;
+    }
+
+    @NonNull
+    public static String getShellAllowedPackagesSerialized() {
+        SharedPreferences p = getPreferences();
+        if (p == null) return "";
+        String value = p.getString(Keys.KEY_SHELL_ALLOWED_PACKAGES, "");
+        return value != null ? value : "";
+    }
+
+    public static boolean isShellAllowedForApp(@Nullable String packageName) {
+        if (packageName == null || packageName.isEmpty()) return false;
+        for (String pkg : getShellAllowedPackagesSerialized().split(";")) {
+            if (pkg.trim().equals(packageName)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Stores an app's disabled scopes and whether it keeps shell in one edit. The allow list is
+     * written first so a sync cannot see a tool scope off without the keep-shell flag.
+     */
+    public static void setAppScopeRules(@Nullable String packageName, @Nullable Set<String> disabledScopes, boolean keepShell) {
+        if (packageName == null || packageName.isEmpty()) return;
+        SharedPreferences p = getPreferences();
+        if (p == null) return;
+
+        Set<String> allowed = new LinkedHashSet<>();
+        for (String pkg : getShellAllowedPackagesSerialized().split(";")) {
+            String trimmed = pkg.trim();
+            if (!trimmed.isEmpty()) allowed.add(trimmed);
+        }
+        boolean allowChanged = keepShell ? allowed.add(packageName) : allowed.remove(packageName);
+
+        List<String> entries = new ArrayList<>();
+        for (String entry : getPerAppDisabledScopesSerialized().split(";")) {
+            String trimmed = entry.trim();
+            if (!trimmed.isEmpty() && !trimmed.startsWith(packageName + ":")) {
+                entries.add(trimmed);
+            }
+        }
+        if (disabledScopes != null && !disabledScopes.isEmpty()) {
+            entries.add(packageName + ":" + TextUtils.join("|", disabledScopes));
+        }
+
+        SharedPreferences.Editor editor = p.edit();
+        if (allowChanged) {
+            editor.putString(Keys.KEY_SHELL_ALLOWED_PACKAGES, TextUtils.join(";", allowed));
+        }
+        editor.putString(Keys.KEY_PER_APP_DISABLED_SCOPES, TextUtils.join(";", entries));
+        editor.apply();
+
+        moe.shizuku.manager.authorization.ApiScopes.INSTANCE.scheduleSync();
+    }
+
+    /** The stored network mode tile cycle, as comma-separated mode names. */
+    public static String getNetworkModeCycle() {
+        return getPreferences().getString(
+                Keys.KEY_NETWORK_MODE_CYCLE, "PREFERRED_5G,PREFERRED_4G");
+    }
+
+    public static void setNetworkModeCycle(String value) {
+        getPreferences().edit().putString(Keys.KEY_NETWORK_MODE_CYCLE, value).apply();
+    }
+
+    /** The stored network mode target SIM value. */
+    public static int getNetworkModeTargetSim() {
+        return getPreferences().getInt(Keys.KEY_NETWORK_MODE_TARGET_SIM, 0);
+    }
+
+    public static void setNetworkModeTargetSim(int value) {
+        getPreferences().edit().putInt(Keys.KEY_NETWORK_MODE_TARGET_SIM, value).apply();
     }
 }

@@ -142,6 +142,11 @@ public class BinderSender {
         List<String> packages = PackageManagerApis.getPackagesForUidNoThrow(uid);
         if (packages.isEmpty())
             return;
+        // Daphne 1.0.4: the "hide" UID policy keeps the binder away from this uid.
+        if (sShizukuService != null && sShizukuService.isUidHidden(uid)) {
+            LOGGER.d("sendBinder skipped for hidden uid %d", uid);
+            return;
+        }
 
         LOGGER.d("sendBinder to uid %d: packages=%s", uid, TextUtils.join(", ", packages));
 

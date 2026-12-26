@@ -1,15 +1,15 @@
-# Daphne 1.0.2
+# Daphne 1.0.4
 
 Daphne 是一个融合版 Shizuku：以 Shizuku-Next 为底座，同时兼容 **Shizuku API** 和 **Stellar API**，内置 **Dhizuku（设备所有者）服务端**、Hail 式**应用冻结**、以及充电/帧率等**硬件增强**工具。另外集成了 **FPA 免 Root Xposed**（模块页）。包名仍是 `moe.shizuku.privileged.api`，原有的 Shizuku 应用无需改动即可使用。
 
-> 版本：1.0.2-daphne　|　安装包：`Daphne-1.0.2.apk`（**已签名**，v1+v2+v3）　|　更新内容见 [CHANGELOG.md](CHANGELOG.md)
+> 版本：1.0.4-daphne　|　安装包：`Daphne-1.0.4.apk`（**已签名**，v1+v2+v3）　|　更新内容见 [CHANGELOG.md](CHANGELOG.md)
 >
 > 签名证书 SHA-256：`9D:98:FB:49:4B:83:1F:C3:C6:76:31:C5:C1:26:9A:F4:29:46:2B:B5:89:6D:71:1B:4F:FA:79:BF:4D:99:F4:95`（CN=Daphne, O=ZW-SYS）
 
 ## 安装前必读
 
 1. **先卸载其他 Shizuku 版本**（官方 Shizuku、Shizuku-Next、ShizukuPlus、Stellar 等）。Daphne 与它们包名相同、签名不同，不卸载无法覆盖安装。卸载后建议**重启一次手机**，把旧版残留的服务进程清掉。
-2. 从 1.0.1 起安装包**已签名**，直接安装即可。**装过 1.0.0 的请先卸载**：1.0.0 是未签名包、各自签名，和 1.0.1 的签名不同，不卸载无法覆盖。以后的版本都会用同一个密钥签名，可以直接覆盖升级（1.0.1 → 1.0.2 直接覆盖）。
+2. 从 1.0.1 起安装包**已签名**，直接安装即可。**装过 1.0.0 的请先卸载**：1.0.0 是未签名包、各自签名，和 1.0.1 的签名不同，不卸载无法覆盖。以后的版本都会用同一个密钥签名，可以直接覆盖升级（1.0.1 → 1.0.4 直接覆盖）。
 3. 支持 Android 7.0 及以上；arm64、armv7、x86、x86_64 均可。
 
 ## 如何启动
@@ -28,10 +28,10 @@ Daphne 是一个融合版 Shizuku：以 Shizuku-Next 为底座，同时兼容 **
 | 页面 | 功能 |
 |---|---|
 | 首页 | 启动 / 停止服务、状态 |
-| 授权 | Shizuku 应用与 **Stellar 应用**（带“Stellar”标签）统一管理；Stellar 的“跟随服务启动”开关；Dhizuku 授权 |
+| 授权 | Shizuku 应用与 **Stellar 应用**（带“Stellar”标签）统一管理；Stellar 的“跟随服务启动”开关；Dhizuku 授权；长按应用设置 **API 范围** |
 | 冻结 | Hail 同款「工作模式」（Daphne/Root/Dhizuku/设备所有者/炼妖壶·Insular/系统应用 × 强行停止/停用/隐藏/暂停），冻结列表、一键冻结/解冻，状态即时刷新；搜索支持中文、包名、全拼、首字母（如 `wx` 找微信） |
-| 增强 | 旁路供电、充电上限、游戏自动满血、帧率悬浮窗、户外高亮、无线调试向导、服务医生、SU 兼容桥；「设备管理」= 设备所有者工具（OwnDroid / InstallerX 同款）；「工具箱」= Shizuku-Next 的实验室功能 |
-| 模块 | ADB 模块；「Xposed（免 Root）」= FPA：Patch 应用、作用域里开关 Xposed 模块 |
+| 增强 | 旁路供电、充电上限、游戏自动满血、帧率悬浮窗、户外高亮、无线调试向导、服务医生；「设备管理」= 设备所有者工具（OwnDroid / InstallerX 同款，含批量挂起）；「Root 与 SU」= SU 桥、按应用 Root 策略、命令审计；「工具箱」= Shizuku-Next 的实验室功能（含私人 DNS、网络模式磁贴） |
+| 模块 | ADB 模块；「Xposed（免 Root）」= FPA：Patch 应用、作用域里开关 Xposed 模块；「实时面具」= 在已有 root 上临时运行官方 Magisk（实验） |
 | 设置 | 开机自启、看门狗、主题等 |
 
 ## Dhizuku（设备所有者）
@@ -76,6 +76,23 @@ Stellar 应用无需修改即可连接 Daphne。但在 **Android 11 及以上**�
 - FPAAppSign / LSPatchSign 的私钥是公开的，任何人都能用它签发“更新”；需要私有更新身份时在「签名管理」导入自己的 jks / p12 / bks。
 - 对已经被 FPA / LSPatch / NPatch / OPatch 打过的包，会先取出里面的原始 APK 再重新 Patch。
 
+## Root 与 SU（增强 → Root 与 SU，1.0.4）
+
+- **SU 桥**：部署 `/data/local/tmp/daphne/bin/su`，由 Daphne 服务执行命令（root 启动 = 真 root，adb 启动 = shell）。应用需要在 Daphne 授权；可打开「未授权应用调用 su 时弹出授权」。
+- **按应用 Root 策略**：Root（默认）/ Shell（该应用启动的进程降为 uid 2000，Binder 调用不变）/ 拒绝 / 隐藏（不发送服务 Binder）。
+- **命令审计日志**：记录应用通过服务启动的每个进程，服务重启后清空。
+
+## 实时面具（模块 → 实时面具，1.0.4，实验）
+
+适合“手机自带 root 能让 Daphne 以 root 运行，但装不了 Magisk”的情况。按 Magisk 官方 `scripts/avd_setup.sh` 的流程，不修补 boot 临时启动官方 Magisk，然后在 Magisk 应用里装模块。
+
+1. 用 root 启动 Daphne，打开「模块 → 实时面具」，看检测结果（uid 0、挂载命名空间、SELinux/策略热加载、linker、ABI）。
+2. 选择官方 Magisk APK，或点「下载最新版」（从 GitHub topjohnwu/Magisk 下载，Daphne 不内置 Magisk）。
+3. 点「测试策略加载」，通过后点「启动 Magisk」：屏幕会黑一下，框架软重启，之后打开 Magisk 应用管理模块。
+4. 可选「开机自动启动」（每次开机多一次软重启）。
+
+注意：**不持久**，重启手机即恢复原状（这也是关闭方法）；需要真正的 root 并且能热加载 SELinux 策略，很多厂商自带 su 做不到；不向 boot/system 写任何东西，变砖风险低。不要在 Magisk 应用里点“安装/修补/附加设置”。**此功能未经真机测试。** 参考：Magisk avd_setup.sh、SnuSnuRoot（voidnullvalue）。
+
 ## 旁路供电 / 充电上限
 
 这类功能依赖厂商内核节点，**大多数机型需要以 Root 方式启动 Daphne** 才能写入；adb 身份通常只能读取。Daphne 只会显示本机真实存在且写入成功的选项，否则显示“本机不支持”。没有 Root 时，充电上限可退回“软件守护”方式（充到设定值暂停，回落 5% 后恢复），前提是本机有可写的充电开关。
@@ -84,8 +101,8 @@ Stellar 应用无需修改即可连接 Daphne。但在 **Android 11 及以上**�
 
 - 尚未移植：ShizukuPlus 的 Plus API、Hail 的“锁屏自动冻结”、Android 17 QPR 的 MANAGE_DEBUGGING 兜底。
 - 免 Root Xposed：FPA 的「日志查看」「注入 MT 文件提供器」「stubloader 并入原 dex」「自定义版本号」未移植；模块仓库不接入。
-- 1.0.1 / 1.0.2 新增与修复的部分（工作模式、Dhizuku 守护、设备管理、FPA 模块页与 Xposed 服务推送）在构建环境里没有真机测试，如遇问题请到 Issues 反馈。
+- 1.0.1–1.0.4 新增与修复的部分（工作模式、Dhizuku 守护、设备管理、FPA 模块页与 Xposed 服务推送、API 范围、私人 DNS/网络模式磁贴、SU 桥/Root 策略、实时面具）在构建环境里没有真机测试，如遇问题请到 Issues 反馈。
 
 ## 致谢
 
-RikkaApps/Shizuku、Shizuku-Next、FPA（HiCore / QTool）、LSPlant、Pine、Stellar / Stellar-API、Dhizuku / Dhizuku-API、OwnDroid、InstallerX Revived、ShizukuPlus、ShizukuX、Hail、HSSkyBoy、Cinnazuku、GentleClash、wess09、asrtroh 等项目。详见 `NOTICE`。
+RikkaApps/Shizuku、Shizuku-Next、Magisk、Sui、SnuSnuRoot、FPA（HiCore / QTool）、LSPlant、Pine、Stellar / Stellar-API、Dhizuku / Dhizuku-API、OwnDroid、InstallerX Revived、ShizukuPlus、ShizukuX、Hail、HSSkyBoy、Cinnazuku、GentleClash、wess09、asrtroh 等项目。详见 `NOTICE`。

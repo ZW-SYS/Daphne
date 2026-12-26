@@ -134,6 +134,13 @@ object ShizukuStateMachine {
                 // second server on top of the one that is here now.
                 runCatching { ShizukuReceiverStarter.onServerRunning(appContext) }
                     .onFailure { Diag.warn("ShizukuStateMachine", "Could not drop the queued start", it) }
+                // Daphne 1.0.4: push per-app API scopes and per-UID policies to the new server.
+                runCatching { moe.shizuku.manager.authorization.ApiScopes.scheduleSync() }
+                    .onFailure { Diag.warn("ShizukuStateMachine", "Could not queue API scope sync", it) }
+                runCatching { moe.shizuku.manager.daphne.root.RootPolicy.scheduleSync(appContext) }
+                    .onFailure { Diag.warn("ShizukuStateMachine", "Could not queue UID policy sync", it) }
+                runCatching { moe.shizuku.manager.daphne.root.LiveMagisk.onServiceRunning(appContext) }
+                    .onFailure { Diag.warn("ShizukuStateMachine", "Live Magisk autostart check failed", it) }
                 // Only a start that actually went through STARTING: a server that was already
                 // up when this process started is not a start, and applying the after-start
                 // toggles then would keep undoing the user's changes.

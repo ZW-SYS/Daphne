@@ -114,6 +114,8 @@
     <string name="daphne_xposed_body">这里将放置 FPA / NPatch 风格的免 Root 模块加载器（通过修补应用 APK 来加载 LSPosed 类模块，无需 Root）。相关方案仍在分析中，本版本暂不实现。</string>
     <!-- 1.0.2 -->
     <string name="daphne_enhance_owner">设备管理</string>
+    <string name="daphne_enhance_root">Root 与 SU</string>
+    <string name="daphne_modules_magisk">实时面具</string>
     <string name="daphne_dhizuku_keep_channel">Dhizuku 守护</string>
     <string name="daphne_dhizuku_keep_title">Dhizuku 守护</string>
     <string name="daphne_dhizuku_keep_text">正在保持 Dhizuku 服务可用，已授权的应用不会掉权限</string>

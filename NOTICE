@@ -1,4 +1,4 @@
-Daphne 1.0.1
+Daphne 1.0.4
 Copyright (C) 2026 Daphne contributors
 
 Daphne is a merged fork of Shizuku. As a whole it is distributed under the
@@ -70,6 +70,39 @@ thejaustin/ShizukuPlus           9c94db8   (Apache-2.0)
 ShizukuX                         b17f8c1
     Merge source compared during the fusion (Shizuku-Next already carries the
     ReShizukuX watchdog idea).
+
+rushiranpise/Shizuku-Next (after v14.0.47, up to 4317c56)   (Apache-2.0)
+    1.0.4 ports: per-app API scopes (baab580, 4317c56; manager ApiScopes.kt,
+    ApiScopesDialog.kt, server scope checks in ShizukuService.java; the matching
+    Shizuku-API submodule commit was never published, so the hooks in
+    api/server-shared Service.java are Daphne's own), private DNS profiles + tile
+    (c9e07a2, 81b1687, 3cd34d0; manage/PrivateDns*.kt, ui/screen/PrivateDns*.kt,
+    service/PrivateDnsTileService.kt), network mode tile and screen (d3ec596, based on
+    Dhangofa/NetToggle; manage/NetworkMode*.kt, service/NetworkModeTile*.kt,
+    ui/screen/NetworkModeScreen.kt), BootCriticalPackages and the batch suspend /
+    screen-capture / USB controls of "Dhizuku Labs" (6b52b7a, 4557f36, ported from
+    ShizukuPlus) re-implemented on Daphne's device-owner page.
+
+thejaustin/ShizukuPlus, qianyumeng0228/ShizukuX   (Apache-2.0)
+    1.0.4: idea of the SU bridge with per-app grant and command activity log
+    (daphne/root/*, server moe/daphne/server/AuditLog.java). Written for Daphne.
+
+RikkaApps/Sui, XiaoTong6666/Sui   (GPL-3.0)
+    https://github.com/XiaoTong6666/Sui
+    1.0.4: idea of the per-UID policy root / shell / deny / hide
+    (daphne/root/RootPolicy.kt, ShizukuService enforceUidPolicy / onShellCommand,
+    moe/daphne/server/DropUid.java). Written for Daphne; no Sui code copied.
+
+topjohnwu/Magisk                 abfc693   (GPL-3.0)
+    https://github.com/topjohnwu/Magisk
+    1.0.4 实时面具: assets/daphne_live_magisk.sh is adapted from scripts/avd_setup.sh;
+    the binary extraction follows build.py push_files. Magisk itself is NOT bundled:
+    the user picks an official Magisk APK or Daphne downloads it from the project's
+    GitHub releases at the user's request.
+
+voidnullvalue/SnuSnuRoot         (GPL-3.0)
+    https://github.com/voidnullvalue/SnuSnuRoot
+    Reference for running the live Magisk setup on real hardware. No code taken.
 
 aistra0528/Hail                  6bcf26d   (GPL-3.0)
     https://github.com/aistra0528/Hail

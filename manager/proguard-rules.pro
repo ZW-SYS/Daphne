@@ -161,3 +161,13 @@
 -keep class com.reandroid.** { *; }
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault
 -dontwarn org.bouncycastle.**
+
+# Daphne 1.0.4
+# (1) Started by name through app_process from the root server ("shell" per-UID policy).
+-keep class moe.daphne.server.DropUid {
+    public static void main(java.lang.String[]);
+}
+# (2) Server config is read/written by Gson; the new scope / UID-policy fields must keep their names.
+-keepclassmembers class rikka.shizuku.server.ShizukuConfig {
+    @com.google.gson.annotations.SerializedName <fields>;
+}

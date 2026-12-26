@@ -68,6 +68,11 @@ object ShellBinderRequestHandler {
         if (uid == ROOT_UID || uid == SHELL_UID || uid == android.os.Process.myUid()) {
             return true
         }
+        // Daphne 1.0.4: per-UID policy "deny" / "hide" never gets the binder.
+        val policy = runCatching { moe.shizuku.manager.daphne.root.RootPolicy.policyOf(context, uid) }.getOrNull()
+        if (policy == moe.shizuku.manager.daphne.root.RootPolicy.DENY || policy == moe.shizuku.manager.daphne.root.RootPolicy.HIDE) {
+            return false
+        }
 
         val packages = runCatching { context.packageManager.getPackagesForUid(uid) }
             .getOrNull()
@@ -79,6 +84,12 @@ object ShellBinderRequestHandler {
             ) {
                 return true
             }
+        }
+        // Daphne 1.0.4 SU bridge: with "ask when an unauthorized app runs su" on, the binder is
+        // handed over so that the shell can raise Daphne's permission dialog; the server still
+        // checks every call against the grant.
+        if (runCatching { moe.shizuku.manager.daphne.root.RootPolicy.suPromptEnabled(context) }.getOrDefault(false)) {
+            return true
         }
         return false
     }

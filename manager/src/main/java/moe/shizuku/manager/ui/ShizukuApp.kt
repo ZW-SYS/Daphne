@@ -222,6 +222,8 @@ enum class Detail(
 
     /** Per-app override for apps that force themselves into landscape. */
     ROTATION,
+    PRIVATE_DNS,
+    NETWORK_MODE,
 
     /** The saved wifi networks and their keys, read as the shell. */
     WIFI_PASSWORDS,
@@ -474,6 +476,16 @@ fun ShizukuApp(
                             )
 
                             Detail.ROTATION -> RotationScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
+                            )
+
+                            Detail.PRIVATE_DNS -> moe.shizuku.manager.ui.screen.PrivateDnsScreen(
+                                bottomPadding = 0.dp,
+                                onBack = { detail = null }
+                            )
+
+                            Detail.NETWORK_MODE -> moe.shizuku.manager.ui.screen.NetworkModeScreen(
                                 bottomPadding = 0.dp,
                                 onBack = { detail = null }
                             )

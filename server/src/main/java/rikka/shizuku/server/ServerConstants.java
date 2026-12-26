@@ -28,6 +28,12 @@ public class ServerConstants {
     public static final int BINDER_TRANSACTION_getApplications = 10001;
     public static final int BINDER_TRANSACTION_getClientProcesses = 10002;
     public static final int BINDER_TRANSACTION_stopClientProcess = 10003;
+    /** Per-app API scope rules, stored by the manager and applied by the server (Shizuku-Next). */
+    public static final int BINDER_TRANSACTION_setScopeRules = 10006;
+    /** Daphne 1.0.4: per-UID policy (root/shell/deny/hide) and the command audit log. */
+    public static final int BINDER_TRANSACTION_daphneSetUidPolicies = 10110;
+    public static final int BINDER_TRANSACTION_daphneGetAuditLog = 10111;
+    public static final int BINDER_TRANSACTION_daphneClearAuditLog = 10112;
     // Daphne additions (manager only)
     public static final int BINDER_TRANSACTION_daphneStellarApps = 10101;
     public static final int BINDER_TRANSACTION_daphneStellarSetFlag = 10102;

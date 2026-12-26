@@ -39,10 +39,19 @@ public class Shell extends Rish {
     }
 
     public static void main(String[] args, String packageName, IBinder binder, Handler handler) {
+        // Daphne 1.0.4: the binder is here, so the loader's 5 s "request timeout" must not fire
+        // while Daphne's permission dialog is waiting for the user (SU bridge).
+        if (handler != null) handler.removeCallbacksAndMessages(null);
         RishConfig.init(binder, ShizukuApiConstants.BINDER_DESCRIPTOR, 30000);
         Shizuku.onBinderReceived(binder, packageName);
         Shizuku.addBinderReceivedListenerSticky(() -> {
-            int version = Shizuku.getVersion();
+            int version;
+            try {
+                version = Shizuku.getVersion();
+            } catch (Throwable notAllowedYet) {
+                // Not authorized yet: Rish.start asks for permission first.
+                version = 13;
+            }
             if (version < 12) {
                 System.err.println("Rish requires server 12 (running " + version + ")");
                 System.err.flush();

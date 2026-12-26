@@ -1,10 +1,35 @@
 # 更新日志
 
-## 1.0.4（2026-12-26）
+## 1.0.4（2026-12-26，versionCode 14104，`1.0.4-daphne`）
 
+> 与 1.0.1–1.0.3 同一把发布密钥签名，可直接覆盖升级。
+
+### 修复
 - 修复：服务明明在运行，却到处提示「Daphne 服务未运行，请先在首页启动服务」（Dhizuku 立即激活、保活策略、充电/帧率、FPA 作用域等全部受影响）。原因是等待特权命令结束时用了 `Process.waitFor(超时)`，远程进程在运行中会抛出另一种异常，导致每条命令都立刻失败；改用 Shizuku 的 `waitForTimeout`。
 - Dhizuku「立即激活」改用 Dhizuku 同款方式：临时把 user_setup_complete 设为 0，直接调用 setActiveAdmin / setDeviceOwner，再恢复。一般不需要先退出账户。失败时退回 `dpm set-device-owner`，并显示原因。
 - 修复缓存越用越大（几天能到 800 MB+）：FPA 每次打包都把目标 App 的 APK、分包、签名分包、补丁产物留在缓存里。现在离开进度页、选择新的 App、以及每次启动 Daphne 时自动清理（成品已在 Download/FPA）。
+
+### 新增：Shizuku-Next 上游（v14.0.47 之后，至 4317c56）
+- **按应用的 API 范围**（授权页长按应用 →「API 范围」）：Shell/进程/用户服务、包管理、活动与进程管理、AppOps 与权限、系统设置可以分别对单个应用关闭，由服务端强制执行；可选「保留 Shell 命令」（上游 baab580、4317c56，思路来自 ShizukuPlus）。上游对 Shizuku-API 子模块的改动没有公开，服务端钩子由 Daphne 自己在 `api/server-shared` 里实现。
+- **私人 DNS 配置档 + 快捷设置磁贴**（工具箱 →「私人 DNS」）：保存多个 DoT 主机、预设、导入导出，磁贴一键切换，长按磁贴弹出选择器（上游 c9e07a2、81b1687、3cd34d0）。
+- **网络模式磁贴与页面**（工具箱 →「网络模式」）：磁贴在 5G/4G/3G 等模式间循环，可选 SIM 卡（上游 d3ec596，基于 NetToggle）。
+- **设备管理新增（上游「Dhizuku Labs」中适合 Daphne 的部分）**：批量挂起应用（多选一次挂起/取消挂起，系统界面、设置、电话、权限控制器等关键应用自动排除）；首页直接开关「禁止截屏」「禁止 USB 文件传输」（上游 6b52b7a、4557f36，移植自 ShizukuPlus）。
+- 未移植：上游把 Dhizuku 改成“Shizuku 本身做设备所有者”的整套新实现（0cf40b0 起约 30 个提交）——Daphne 早已内置自己的 Dhizuku 服务端和设备管理页，两套会冲突，只取了上面的功能点；更新对话框、首页启动卡片改版等 UI 提交也未合入。
+
+### 新增：Root 模式（服务以 uid 0 运行时）
+- **增强 → Root 与 SU**（新页面）：
+  - **SU 桥**：在 `/data/local/tmp/daphne/bin/su` 部署一个由 Daphne 服务提供的 su（root 启动时就是真 root），可填到支持自定义 su 路径的应用里。可选「未授权应用调用 su 时弹出授权」（弹出 Daphne 的授权对话框）、「优先使用系统自带 su」（默认关闭，所有调用都经过 Daphne 授权与审计）。思路来自 ShizukuPlus / ShizukuX（Apache-2.0）。
+  - **按应用的 Root 策略**（思路来自 Sui，GPL-3.0）：每个应用（按 UID）可设 Root（默认）/ Shell（它启动的进程降为 uid 2000 执行）/ 拒绝 / 隐藏（不再发送服务 Binder）。
+  - **命令审计日志**：应用通过服务启动的每个进程（su 桥、rish、newProcess）都会记录时间、应用、命令。
+  - 服务不是 root 时页面会说明哪些功能不可用。
+
+### 新增：实时 Magisk（模块 → 实时面具）
+- 给“自带 root 能让 Daphne 以 root 运行、但装不了 Magisk”的手机：按 Magisk 官方 `scripts/avd_setup.sh` 的流程，**不修补 boot** 临时启动官方 Magisk，然后在 Magisk 应用里管理模块。
+- 先显示检测面板（是否 uid 0、是否全局挂载命名空间、SELinux 状态与能否用 `magiskpolicy --live` 热加载策略、/system/bin/linker、ABI、magiskd 是否在运行）。
+- 选择官方 Magisk APK，或确认后由 Daphne 从 GitHub topjohnwu/Magisk 下载最新正式版；Daphne 不内置 Magisk。
+- 「启动 Magisk」：停止框架 → tmpfs 作为 MAGISKTMP → 热加载 sepolicy → `magisk --post-fs-data` → 启动框架 → `--service` → `--boot-complete`，并安装 Magisk 应用。启动前会先测试策略能否加载，不能加载就什么都不改。
+- 可选「开机自动启动」：Daphne 的 root 服务开机自启后运行一次（每次开机多一次软重启，每次开机最多尝试一次）。
+- **不持久**（重启即恢复，这也是关闭方法），需要真正的 root 和策略加载权限；不向 boot/system 写任何东西。参考了 SnuSnuRoot（voidnullvalue）。**此功能没有在真机上测试过。**
 
 ## 1.0.3（2026-12-22）
 

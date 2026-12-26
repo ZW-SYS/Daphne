@@ -192,6 +192,27 @@ class Owner(private val ctx: Context) {
         if (failed.isNotEmpty()) error("setPackagesSuspended refused $pkg")
     }
 
+    /**
+     * Daphne 1.0.4 (Shizuku-Next "Dhizuku Labs" batch suspend, ported from ShizukuPlus): one
+     * setPackagesSuspended call for many packages. Boot-critical packages are refused again here.
+     * Returns the packages the platform refused, or the error.
+     */
+    fun setSuspendedBatch(pkgs: Collection<String>, suspended: Boolean): Pair<List<String>, String?> {
+        val pm = ctx.packageManager
+        val safe = pkgs.filterNot { p ->
+            val ai = runCatching { pm.getApplicationInfo(p, 0) }.getOrNull()
+            moe.shizuku.manager.manage.BootCriticalPackages.isBootCritical(p, ai)
+        }
+        val skipped = pkgs - safe.toSet()
+        if (safe.isEmpty()) return skipped.toList() to null
+        return try {
+            val failed = dpm.setPackagesSuspended(admin, safe.toTypedArray(), suspended)
+            (failed.toList() + skipped) to null
+        } catch (t: Throwable) {
+            pkgs.toList() to (t.message ?: t.toString())
+        }
+    }
+
     fun setUninstallBlocked(pkg: String, blocked: Boolean): String? = call {
         dpm.setUninstallBlocked(admin, pkg, blocked)
         if (dpm.isUninstallBlocked(admin, pkg) != blocked) error("setUninstallBlocked refused")

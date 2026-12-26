@@ -218,7 +218,7 @@ public class ShizukuShellLoader {
                         "Otherwise, the connection between the current app (%1$s) and Shizuku app may be blocked by your system. " +
                         "Please disable all battery optimization features for both current app (%1$s) and Shizuku app.",
                         packageName)
-        ), 5000);
+        ), System.getenv("DAPHNE_SU") != null ? 15000 : 5000);
 
         Looper.loop();
         System.exit(0);

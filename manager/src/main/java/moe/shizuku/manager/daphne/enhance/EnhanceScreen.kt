@@ -100,7 +100,7 @@ fun EnhanceTab(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            val labels = listOf(R.string.daphne_enhance_hw, R.string.daphne_enhance_owner, R.string.daphne_enhance_tools)
+            val labels = listOf(R.string.daphne_enhance_hw, R.string.daphne_enhance_owner, R.string.daphne_enhance_root, R.string.daphne_enhance_tools)
             labels.forEachIndexed { i, l ->
                 SegmentedButton(
                     selected = page == i,
@@ -113,6 +113,7 @@ fun EnhanceTab(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
             when (p) {
                 0 -> HardwarePage(bottomPadding)
                 1 -> moe.shizuku.manager.daphne.owner.OwnerPage(bottomPadding)
+                2 -> moe.shizuku.manager.daphne.root.RootPage(bottomPadding)
                 else -> LabsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
             }
         }
@@ -414,27 +415,7 @@ private fun HardwarePage(bottomPadding: Dp) {
             }
         }
 
-        // ---------------------------------------------------------------- Root 兼容桥
-        item { SectionTitle(stringResource(R.string.daphne_rootbridge)) }
-        item {
-            SegmentedCard {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Terminal, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.daphne_rootbridge_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        TagChip(stringResource(R.string.daphne_experimental))
-                    }
-                    Text(stringResource(R.string.daphne_rootbridge_summary, RootBridge.DIR), style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(enabled = up, onClick = { io { RootBridge.deploy(context) } }) {
-                            Text(stringResource(if (bridge) R.string.daphne_redeploy else R.string.daphne_deploy))
-                        }
-                        if (bridge) OutlinedButton(onClick = { io { RootBridge.remove() } }) { Text(stringResource(R.string.daphne_remove)) }
-                    }
-                }
-            }
-        }
+        // Daphne 1.0.4: the SU bridge moved to 增强 → Root 与 SU.
     }
 
     if (pickGames) GamePicker(onDismiss = { pickGames = false })

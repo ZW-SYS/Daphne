@@ -154,5 +154,10 @@ object RootBridge {
     }
 
     fun present(): Boolean = Priv.ok("test -x $DIR/su")
+
+    /** Daphne 1.0.4: the bridge only hands over to a system su when this flag file exists. */
+    fun prefersSystemSu(): Boolean = Priv.ok("test -f $DIR/prefer_system_su")
+    fun setPreferSystemSu(on: Boolean): Boolean =
+        Priv.ok(if (on) "touch $DIR/prefer_system_su" else "rm -f $DIR/prefer_system_su")
     fun remove(): Boolean = Priv.ok("rm -rf /data/local/tmp/daphne/bin")
 }

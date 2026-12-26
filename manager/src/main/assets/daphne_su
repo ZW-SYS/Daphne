@@ -141,6 +141,8 @@ while [ $# -gt 0 ]; do
 done
 
 export RISH_PRESERVE_ENV="$PRESERVE_ENV"
+# Daphne 1.0.4: tells the rish loader this is the SU bridge (longer binder wait, audit route).
+export DAPHNE_SU=1
 
 # When KernelSU/Magisk provides a real su binary, delegate to it for uid=0 execution.
 # This makes the bridge transparent on temp-rooted or Magisk-rooted devices: apps that
@@ -148,7 +150,10 @@ export RISH_PRESERVE_ENV="$PRESERVE_ENV"
 _SYS_SU=""
 _HAVE_REAL_SU=0
 _self=$(readlink -f "$0" 2>/dev/null || echo "$0")
+# Daphne 1.0.4: only when the user chose "prefer the system su" (flag file next to this script).
+[ -f "$BASEDIR/prefer_system_su" ] || _SKIP_SYS_SU=1
 for _candidate in /system/bin/su /system/xbin/su /data/adb/ksu/bin/su /data/adb/ap/bin/su /sbin/su /debug_ramdisk/su; do
+    [ -n "$_SKIP_SYS_SU" ] && break
     if [ -f "$_candidate" ] && [ -x "$_candidate" ]; then
         _sys=$(readlink -f "$_candidate" 2>/dev/null || echo "$_candidate")
         if [ "$_self" != "$_sys" ]; then

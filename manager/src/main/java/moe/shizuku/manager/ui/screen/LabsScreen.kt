@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -179,6 +181,12 @@ fun LabsScreen(bottomPadding: Dp, onOpenDetail: (Detail) -> Unit) {
         } else {
             null
         },
+        if (moe.shizuku.manager.manage.PrivateDns.isSupported()) {
+            LabEntry(R.string.tab_private_dns, Icons.Outlined.Dns, Detail.PRIVATE_DNS)
+        } else {
+            null
+        },
+        LabEntry(R.string.tab_network_mode, Icons.Outlined.SignalCellularAlt, Detail.NETWORK_MODE),
         LabEntry(R.string.tab_wifi_passwords, Icons.Outlined.Wifi, Detail.WIFI_PASSWORDS),
         LabEntry(R.string.tab_files, Icons.Outlined.FolderOpen, Detail.FILES),
         LabEntry(R.string.tab_install, Icons.Outlined.Android, Detail.INSTALL),

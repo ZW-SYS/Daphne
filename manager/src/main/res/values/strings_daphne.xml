@@ -114,6 +114,8 @@
     <string name="daphne_xposed_body">A loader in the style of FPA / NPatch (patching an app’s APK to load LSPosed-style modules without root) will live here. It is still being analysed and is intentionally not part of this build.</string>
     <!-- 1.0.2 -->
     <string name="daphne_enhance_owner">Device admin</string>
+    <string name="daphne_enhance_root">Root &amp; SU</string>
+    <string name="daphne_modules_magisk">Live Magisk</string>
     <string name="daphne_dhizuku_keep_channel">Dhizuku keep-alive</string>
     <string name="daphne_dhizuku_keep_title">Dhizuku keep-alive</string>
     <string name="daphne_dhizuku_keep_text">Keeping Dhizuku available so authorized apps keep their access</string>
